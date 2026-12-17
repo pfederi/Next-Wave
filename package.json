@@ -8,14 +8,14 @@
   },
   "dependencies": {
     "@sparticuz/chromium": "^131.0.0",
-    "@vercel/node": "^4.0.0",
+    "@vercel/node": "^41.0.2",
     "axios": "^1.17.0",
     "cheerio": "^1.0.0",
     "puppeteer-core": "^24.27.0"
   },
   "devDependencies": {
     "typescript": "^5.7.0",
-    "vercel": "^48.0.0"
+    "vercel": "^48.12.1"
   },
   "overrides": {
     "path-to-regexp": "^8.0.0",

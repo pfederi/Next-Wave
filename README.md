@@ -486,7 +486,7 @@ Execution: `python3 scripts/vesseldata.py`
 Saves data to `schiffsdaten.csv`
 
 #### 2. Vessel API
-- **Vercel-based API**: Serverless function for real-time ship deployments
+- **next-wave-api** ([pfederi/next-wave-api](https://github.com/pfederi/next-wave-api), hosted on Coolify): real-time ship deployments
 - **Puppeteer Web Scraping**: Uses headless Chrome to handle dynamic AJAX-loaded content
 - **Date Picker Automation**: Simulates clicking "Next Day" button to load data for each day
 - **3-Day Forecast**: Fetches ship assignments for today and the next 2 days
@@ -495,7 +495,7 @@ Saves data to `schiffsdaten.csv`
 - **Data Structure**: Returns daily deployments with ship-to-course mappings
 - **Error Handling**: Graceful fallback if data unavailable for specific days
 - **Currently Lake Zurich Only**: ZSG network (station IDs starting with 85036)
-- **Endpoint**: `/api/ships`
+- **Endpoint**: `https://api.nextwaveapp.ch/ships`
 - **Response Format**:
   ```json
   {
@@ -517,12 +517,12 @@ Saves data to `schiffsdaten.csv`
 - **Performance**: Minimal API calls through intelligent client-side caching
 
 #### 3. Water Temperature and Water Level API
-- **Vercel-based API**: Serverless function for real-time water temperature and water level data
+- **next-wave-api** ([pfederi/next-wave-api](https://github.com/pfederi/next-wave-api), hosted on Coolify): water temperature and water level data
 - **Web Scraping**: Automatically scrapes meteonews.ch for Swiss lake data
 - **Daily Updates**: Data refreshed once per day at first request
 - **Smart Caching**: 24-hour cache to minimize API calls and server load
 - **Coverage**: 30+ Swiss lakes including all major lakes
-- **Endpoint**: `/api/water-temperature`
+- **Endpoint**: `https://api.nextwaveapp.ch/water-temperature`
 - **Response Format**:
   ```json
   {
@@ -543,7 +543,7 @@ Saves data to `schiffsdaten.csv`
 - **Water Level Processing**: 
   - App calculates difference from historical average levels
   - Displays as "+X cm" or "-X cm" for easy interpretation
-  - Reference levels stored in `api/lake-water-levels.json`
+  - Reference levels stored in `Lake.referenceLevels` (`Next Wave/Models/Lake.swift`)
   - Helps foilers assess water depth and conditions
 - **Integration**: iOS app caches data for 24 hours matching backend update frequency
 - **Performance**: Single daily fetch per device, efficient data delivery

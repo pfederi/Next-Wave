@@ -40,3 +40,6 @@ supabase/.temp/
 
 # Git worktrees
 .worktrees/
+
+# Legacy Vercel API removed; never commit dependencies
+node_modules/

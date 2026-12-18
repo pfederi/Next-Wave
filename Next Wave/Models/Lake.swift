@@ -99,7 +99,7 @@ extension Lake {
         text.components(separatedBy: " ").first.flatMap(Double.init)
     }
 
-    /// Long-term reference (average) level per lake, from lake-water-levels.json.
+    /// Long-term reference (average) level per lake (formerly api/lake-water-levels.json).
     /// Used both for the existing "+7cm" badges and as the water-level card's
     /// "Median" baseline, since a real 40-day computed median needs weeks to
     /// become meaningful.

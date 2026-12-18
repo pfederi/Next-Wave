@@ -5,7 +5,7 @@ write it into the `lake_water_levels` table, so the history chart has a
 first data point without waiting for someone to open the app.
 
 Uses the same source, matching, and parsing the app itself uses:
-- Next Wave/API/MeteoNewsAPI.swift  (https://vesseldata-api.vercel.app/api/water-temperature)
+- Next Wave/API/MeteoNewsAPI.swift  (https://api.nextwaveapp.ch/water-temperature)
 - Next Wave/Models/Lake.swift       (Lake.parseLevelMeters: split on " ", take first, Double())
 - Next Wave/Data/stations.json      (the app's lake list)
 
@@ -22,7 +22,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATIONS_JSON = REPO_ROOT / "Next Wave" / "Data" / "stations.json"
 
-PROXY_URL = "https://vesseldata-api.vercel.app/api/water-temperature"
+PROXY_URL = "https://api.nextwaveapp.ch/water-temperature"
 SUPABASE_URL = "https://nextwaveapp.db.lakeshorestudios.ch"
 SUPABASE_ANON_KEY = (
     "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9."

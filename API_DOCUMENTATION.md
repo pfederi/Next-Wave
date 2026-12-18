@@ -1,5 +1,7 @@
 # Next Wave API Documentation
 
+The API lives in its own repository, [pfederi/next-wave-api](https://github.com/pfederi/next-wave-api), and runs at `https://api.nextwaveapp.ch` (Coolify). The old Vercel functions (`vesseldata-api.vercel.app/api/...`) were removed from this repo; paths below are now served without the `/api` prefix.
+
 ## Water Level API (MeteoNews)
 
 ### Endpoint

@@ -13,6 +13,11 @@ if [ -z "$OPENWEATHER_API_KEY" ]; then
     exit 1
 fi
 
+# Xcode Cloud runs this script from ci_scripts/, so switch to the repository
+# root first; otherwise Config.swift ends up in ci_scripts/Next Wave/ and the
+# app target can't see it ("cannot find 'Config' in scope").
+cd "${CI_PRIMARY_REPOSITORY_PATH:-$(dirname "$0")/..}"
+
 # Create the directory if it doesn't exist
 mkdir -p "Next Wave"
 

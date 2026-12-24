@@ -1,9 +1,11 @@
-What's New in Version 4.1.0:
+What's New in Version 4.2.0:
 
 New
-• Water level history – see the last 40 days of water level for your lake right above Best Surf Sessions, with current level, long-term median, and day-over-day change
+• Foil Mates docks nearby – see pumpfoil docks from the Foil Mates community within 1 km of your boat station, with distance, start types, parking and WC, and open them right in Foil Mates. You can turn this off in Settings › Display Options
+• Open stations from links – links like nextwaveapp.ch/s/8503674 (e.g. from Foil Mates) open that station's departures directly in NextWave
 
-Improvements
-• Info banners – app banners can now show as "Info" as well as "Promo", so we can flag important notices separately from promotions
+Fixed
+• Departures load again after the timetable service changed one of its data formats
+• Corrected station data for Herrliberg, Lindau, Interlaken Ost and Engelberg-Wingreis
 
 Thank you for using NextWave! We're continuously working to improve your wakethieving experience.

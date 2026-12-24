@@ -316,10 +316,26 @@ struct NextWaveApp: App {
             Task { @MainActor in
                 // The sheet needs the stations to name and open the nearest one
                 if lakeStationsViewModel.lakes.isEmpty { await lakeStationsViewModel.loadLakes() }
-                spotLink = spot
+                present(spot)
             }
         case nil:
             print("🔗 Unsupported deep link: \(url)")
+        }
+    }
+    
+    /// The root sheet can't show while another one is up (docks, navigation rules,
+    /// an earlier spot), so whatever is presented is dismissed first.
+    @MainActor
+    private func present(_ spot: SpotLink) {
+        let root = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+            .first
+        guard let root, root.presentedViewController != nil else {
+            spotLink = spot
+            return
+        }
+        root.dismiss(animated: true) {
+            spotLink = spot
         }
     }
     

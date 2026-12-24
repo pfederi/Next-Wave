@@ -153,8 +153,14 @@ private struct PassingRow: View {
         return formatter
     }()
 
-    /// "10:12", or "10:31–10:33" for a stop with arrival and departure.
+    /// "10:12", or "10:31–10:33" for a stop with arrival and departure. When nothing
+    /// is left today the server sends tomorrow's boats, which are marked as such.
     private var timeLabel: String {
+        let isTomorrow = passing.time > now && !Calendar.current.isDateInToday(passing.time)
+        return isTomorrow ? "Tomorrow\n\(clockLabel)" : clockLabel
+    }
+
+    private var clockLabel: String {
         let format = Self.timeFormatter.string(from:)
         if let arrival = passing.stopsAt?.arrival, let departure = passing.stopsAt?.departure {
             let range = (format(arrival), format(departure))
@@ -183,7 +189,7 @@ private struct PassingRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(timeLabel)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .frame(width: timeWidth, alignment: .leading)
 

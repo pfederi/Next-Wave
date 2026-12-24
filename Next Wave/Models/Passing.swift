@@ -25,7 +25,7 @@ struct Passing: Decodable, Identifiable, Equatable {
         let departure: Date?
     }
 
-    var id: String { "\(ship)|\(course)|\(time)" }
+    var id: String { "\(ship)|\(course)|\(from)|\(to)|\(time)" }
 
     enum CodingKeys: String, CodingKey {
         case time, ship, course, from, to, destination, heading

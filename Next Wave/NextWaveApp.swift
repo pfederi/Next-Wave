@@ -168,6 +168,7 @@ struct NextWaveApp: App {
     @StateObject private var viewModel: ScheduleViewModel
     @StateObject private var lakeStationsViewModel = LakeStationsViewModel()
     @StateObject private var importCoordinator = GPXImportCoordinator.shared
+    @State private var spotLink: SpotLink?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var systemColorScheme
     
@@ -266,6 +267,16 @@ struct NextWaveApp: App {
                 .sheet(item: $importCoordinator.summary) { summary in
                     GPXImportSummaryView(summary: summary) { importCoordinator.summary = nil }
                 }
+                .sheet(item: $spotLink) { spot in
+                    SpotPassingsSheet(spot: spot, lakes: lakeStationsViewModel.lakes) { station in
+                        lakeStationsViewModel.selectedDate = Date()
+                        viewModel.selectedDate = Date()
+                        lakeStationsViewModel.selectStation(station)
+                        spotLink = nil
+                    }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                }
         }
     }
     
@@ -302,7 +313,11 @@ struct NextWaveApp: App {
         case .station(let uic, let name, let date):
             openStation(uic: uic, name: name, date: date)
         case .spot(let spot):
-            print("🔗 Spot link: \(spot.title) at \(spot.latitude), \(spot.longitude)")
+            Task { @MainActor in
+                // The sheet needs the stations to name and open the nearest one
+                if lakeStationsViewModel.lakes.isEmpty { await lakeStationsViewModel.loadLakes() }
+                spotLink = spot
+            }
         case nil:
             print("🔗 Unsupported deep link: \(url)")
         }

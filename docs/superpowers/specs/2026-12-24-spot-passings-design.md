@@ -217,8 +217,8 @@ Times are estimated from the timetable and ship routes.
   - Loading: spinner. Error/offline/404: message "Pass-bys aren't available right now"
     plus the same nearest-station button (local, so it works without the server).
   - Empty list: "No boats pass here for the rest of today."
-- New `PassingsAPI` (URLSession, 10 s timeout, no caching beyond the request; the
-  server caches) and a `Passing` model decoding the response above.
+- New `PassingsAPI` (URLSession, 25 s timeout because a cold first request
+  of a lake takes up to ~17 s; no caching beyond the request; the server caches) and a `Passing` model decoding the response above.
 - Unit tests: decoding, deeplink parsing for both URL forms, nearest-station fallback.
 
 ### 4. Foil Mates

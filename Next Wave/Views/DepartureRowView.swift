@@ -1,5 +1,6 @@
 import SwiftUI
 import MessageUI
+import Combine
 
 struct DepartureRowView: View {
     let wave: WaveEvent

@@ -1394,7 +1394,7 @@ struct iPhoneWidgetEntryView: View {
                 SystemMediumView(departure: departure, isNearestStation: isNearestStation, isFavoriteStation: isFavoriteStation, departureTimeText: departureTimeText)
             case .systemLarge:
                 SystemLargeView(departure: departure, isNearestStation: isNearestStation, isFavoriteStation: isFavoriteStation, departureTimeText: departureTimeText)
-            case .systemExtraLarge:
+            case .systemExtraLarge, .systemExtraLargePortrait:
                 SystemLargeView(departure: departure, isNearestStation: isNearestStation, isFavoriteStation: isFavoriteStation, departureTimeText: departureTimeText)
             case .accessoryCircular, .accessoryRectangular, .accessoryInline:
                 // Not supported on iOS widgets - these are Watch-only
@@ -1413,7 +1413,7 @@ struct iPhoneWidgetEntryView: View {
                 SystemMediumEmptyView()
             case .systemLarge:
                 SystemLargeEmptyView()
-            case .systemExtraLarge:
+            case .systemExtraLarge, .systemExtraLargePortrait:
                 SystemLargeEmptyView()
             case .accessoryCircular, .accessoryRectangular, .accessoryInline:
                 // Not supported on iOS widgets - these are Watch-only

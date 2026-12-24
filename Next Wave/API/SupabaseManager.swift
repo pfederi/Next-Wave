@@ -9,7 +9,14 @@ actor SupabaseManager {
     private init() {
         client = SupabaseClient(
             supabaseURL: SupabaseConfig.url,
-            supabaseKey: SupabaseConfig.anonKey
+            supabaseKey: SupabaseConfig.anonKey,
+            // Opt in to supabase-swift's future default (PR #822): emit the stored
+            // session as-is. We don't observe authStateChanges, and
+            // `ensureSession()` reads `auth.session`, which refreshes an expired
+            // session itself, so behavior is unchanged; this silences the runtime warning.
+            options: SupabaseClientOptions(
+                auth: .init(emitLocalSessionAsInitialSession: true)
+            )
         )
     }
 

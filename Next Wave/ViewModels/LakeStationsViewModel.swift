@@ -344,6 +344,8 @@ class LakeStationsViewModel: ObservableObject, @unchecked Sendable {
             do {
                 let details = try await transportAPI.getJourneyDetails(for: journey)
                 self.journeyDetails[journey.id] = details.passList
+            } catch {
+                print("⚠️ [ViewModel] Failed to load journey details: \(error)")
             }
         }
     }

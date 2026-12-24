@@ -298,56 +298,20 @@ struct NextWaveApp: App {
     private func handleDeepLink(_ url: URL) {
         print("🔗 Deep link received: \(url)")
         
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        func queryValue(_ name: String) -> String? {
-            components?.queryItems?.first(where: { $0.name == name })?.value
+        switch DeepLink.parse(url) {
+        case .station(let uic, let name, let date):
+            openStation(uic: uic, name: name, date: date)
+        case .spot(let spot):
+            print("🔗 Spot link: \(spot.title) at \(spot.latitude), \(spot.longitude)")
+        case nil:
+            print("🔗 Unsupported deep link: \(url)")
         }
-        
-        var stationUIC: String? = nil
-        var stationName: String? = nil
-        var targetDate: Date? = nil
-        
-        switch url.scheme?.lowercased() {
-        case "https", "http":
-            // Universal link: https://nextwaveapp.ch/s/{uic} (trailing slash / query ignored)
-            let host = url.host?.lowercased()
-            let path = url.pathComponents.filter { $0 != "/" }
-            guard host == "nextwaveapp.ch" || host == "www.nextwaveapp.ch",
-                  path.count == 2, path[0] == "s" else {
-                print("🔗 Unsupported universal link: \(url)")
-                return
-            }
-            stationUIC = path[1]
-        case "nextwave":
-            guard url.host == "station" else {
-                print("🔗 Unknown deep link host: \(url.host ?? "nil")")
-                return
-            }
-            // nextwave://station?uic=<uic> or ?name=<name>; uic wins if both are given
-            stationUIC = queryValue("uic")
-            stationName = queryValue("name")
-            
-            // Parse optional date parameter (ISO format: YYYY-MM-DD)
-            if let dateString = queryValue("date") {
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM-dd"
-                targetDate = formatter.date(from: dateString)
-                print("🔗 Deep link date parameter: \(dateString) -> \(targetDate?.description ?? "invalid")")
-            }
-        default:
-            print("🔗 Invalid scheme: \(url.scheme ?? "nil")")
-            return
-        }
-        
-        guard stationUIC != nil || stationName != nil else {
-            print("🔗 No station uic or name in deep link")
-            return
-        }
-        
+    }
+    
+    /// Selects the station with the given uic (which wins) or name.
+    private func openStation(uic stationUIC: String?, name stationName: String?, date: Date?) {
         // Shared station links (by uic) always open today's departures
-        if stationUIC != nil && targetDate == nil {
-            targetDate = Date()
-        }
+        let targetDate = date ?? (stationUIC != nil ? Date() : nil)
         
         print("🔗 Opening station: \(stationUIC ?? stationName ?? "")" + (targetDate != nil ? " on \(targetDate!)" : ""))
         

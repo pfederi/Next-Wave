@@ -27,6 +27,17 @@ struct Passing: Decodable, Identifiable, Equatable {
 
     var id: String { "\(ship)|\(course)|\(from)|\(to)|\(time)" }
 
+    /// Still to come, on a later day: when nothing is left today the server sends tomorrow's boats.
+    func isTomorrow(now: Date, calendar: Calendar = .current) -> Bool {
+        time > now && !calendar.isDate(time, inSameDayAs: now)
+    }
+
+    /// The day whose departures go with a list of pass-bys: tomorrow if all of them are tomorrow's, else today.
+    static func departuresDate(for passings: [Passing], now: Date, calendar: Calendar = .current) -> Date {
+        guard !passings.isEmpty, passings.allSatisfy({ $0.isTomorrow(now: now, calendar: calendar) }) else { return now }
+        return calendar.date(byAdding: .day, value: 1, to: now) ?? now
+    }
+
     enum CodingKeys: String, CodingKey {
         case time, ship, course, from, to, destination, heading
         case distanceM = "distance_m"

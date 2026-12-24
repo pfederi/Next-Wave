@@ -169,6 +169,7 @@ struct NextWaveApp: App {
     @StateObject private var lakeStationsViewModel = LakeStationsViewModel()
     @StateObject private var importCoordinator = GPXImportCoordinator.shared
     @State private var spotLink: SpotLink?
+    @State private var spotReloadToken = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var systemColorScheme
     
@@ -268,9 +269,11 @@ struct NextWaveApp: App {
                     GPXImportSummaryView(summary: summary) { importCoordinator.summary = nil }
                 }
                 .sheet(item: $spotLink) { spot in
-                    SpotPassingsSheet(spot: spot, lakes: lakeStationsViewModel.lakes) { station in
-                        lakeStationsViewModel.selectedDate = Date()
-                        viewModel.selectedDate = Date()
+                    SpotPassingsSheet(spot: spot,
+                                      lakes: lakeStationsViewModel.lakes,
+                                      reloadToken: $spotReloadToken) { station, date in
+                        lakeStationsViewModel.selectedDate = date
+                        viewModel.selectedDate = date
                         lakeStationsViewModel.selectStation(station)
                         spotLink = nil
                     }
@@ -323,10 +326,19 @@ struct NextWaveApp: App {
         }
     }
     
-    /// The root sheet can't show while another one is up (docks, navigation rules,
-    /// an earlier spot), so whatever is presented is dismissed first.
+    /// With a spot sheet already up, `sheet(item:)` swaps it for another spot by itself;
+    /// the same spot is loaded again. The root sheet can't show while something else is up
+    /// (docks, navigation rules), so that is dismissed first.
     @MainActor
     private func present(_ spot: SpotLink) {
+        if let shown = spotLink {
+            if shown.id == spot.id {
+                spotReloadToken += 1
+            } else {
+                spotLink = spot
+            }
+            return
+        }
         let root = UIApplication.shared.connectedScenes
             .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
             .first

@@ -92,6 +92,18 @@ struct PassingTests {
         #expect(stop.departure == (try date("2026-12-24T10:33:00Z")))
     }
 
+    @Test func departuresOfTomorrowOnlyIfEveryRowIsTomorrows() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Zurich"))
+        let passings = try decode(sampleResponse).passings
+        let onTheDay = try date("2026-12-24T09:00:00Z")
+        let dayBefore = try date("2026-12-23T20:00:00Z")
+
+        #expect(Passing.departuresDate(for: passings, now: onTheDay, calendar: calendar) == onTheDay)
+        #expect(Passing.departuresDate(for: passings, now: dayBefore, calendar: calendar) == (try date("2026-12-24T20:00:00Z")))
+        #expect(Passing.departuresDate(for: [], now: dayBefore, calendar: calendar) == dayBefore)
+    }
+
     @Test func requestHasQueryAndTimeout() throws {
         let request = PassingsAPI.request(latitude: 47.2966, longitude: 8.565)
         let components = try #require(request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })

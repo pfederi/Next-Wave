@@ -31,10 +31,15 @@ enum DeepLink: Equatable {
                   (-180.0...180.0).contains(longitude) else {
                 return nil
             }
-            let name = queryValue("name")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            // "+" is a space, as web forms and URLSearchParams write it; a literal "+" arrives as %2B.
+            let rawName = components?.percentEncodedQueryItems?.first(where: { $0.name == "name" })?.value
+            let decodedName = rawName?.replacingOccurrences(of: "+", with: "%20").removingPercentEncoding ?? ""
+            // Trimmed again after the cut, which can end on a space.
+            let name = String(decodedName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxSpotNameLength))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             return .spot(SpotLink(latitude: latitude,
                                   longitude: longitude,
-                                  name: name.isEmpty ? nil : String(name.prefix(maxSpotNameLength))))
+                                  name: name.isEmpty ? nil : name))
         }
 
         switch url.scheme?.lowercased() {

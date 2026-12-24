@@ -59,6 +59,19 @@ struct DeepLinkTests {
         #expect(try spot(base + String(repeating: "a", count: 300)).name?.count == 60)
     }
 
+    @Test func spotLinkReadsPlusAsSpace() throws {
+        for base in ["https://nextwaveapp.ch/p?lat=47.2966&lon=8.565&name=",
+                     "nextwave://spot?lat=47.2966&lon=8.565&name="] {
+            #expect(try spot(base + "Thalwil+-+Farb").name == "Thalwil - Farb")
+            #expect(try spot(base + "1%2B1").name == "1+1")
+        }
+    }
+
+    @Test func spotLinkNameCutHasNoTrailingSpace() throws {
+        let long = String(repeating: "a", count: 59) + "%20tail"
+        #expect(try spot("nextwave://spot?lat=47.35&lon=8.55&name=" + long).name == String(repeating: "a", count: 59))
+    }
+
     @Test(arguments: [
         "https://nextwaveapp.ch/p?lat=abc&lon=8",
         "https://nextwaveapp.ch/p?lat=95&lon=8",

@@ -4,10 +4,23 @@ import SwiftUI
 struct SpotPassingsSheet: View {
     let spot: SpotLink
     let lakes: [Lake]
-    let onOpenStation: (Lake.Station) -> Void
+    /// Bumped when the same link is opened again while the sheet is up.
+    @Binding var reloadToken: Int
+    /// The station and the day whose departures to show.
+    let onOpenStation: (Lake.Station, Date) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var state: LoadState = .loading
+    /// Counts "Try again" and returns to the foreground.
+    @State private var retries = 0
+
+    /// A change of any of these loads the pass-bys again.
+    private struct LoadID: Equatable {
+        let spot: String
+        let reloadToken: Int
+        let retries: Int
+    }
 
     private enum LoadState {
         case loading
@@ -52,6 +65,10 @@ struct SpotPassingsSheet: View {
                         .frame(maxWidth: .infinity)
                 case .error:
                     message("Pass-bys aren't available right now")
+                    Button("Try again") { retries += 1 }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .frame(maxWidth: .infinity)
                     stationButton
                 }
             }
@@ -60,8 +77,11 @@ struct SpotPassingsSheet: View {
             .padding(.bottom, 24)
         }
         .background(Color("background-color"))
-        .task(id: spot.id) {
+        .task(id: LoadID(spot: spot.id, reloadToken: reloadToken, retries: retries)) {
             await load()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active { retries += 1 }
         }
     }
 
@@ -110,10 +130,16 @@ struct SpotPassingsSheet: View {
         }
     }
 
+    /// Read when the button is tapped: "tomorrow" depends on the time.
+    private var departuresDate: Date {
+        guard case .loaded(let response) = state else { return Date() }
+        return Passing.departuresDate(for: response.passings, now: Date())
+    }
+
     @ViewBuilder
     private var stationButton: some View {
         if let station = nearest?.station {
-            Button(action: { onOpenStation(station) }) {
+            Button(action: { onOpenStation(station, departuresDate) }) {
                 Text("Open \(station.name) departures")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
@@ -124,7 +150,8 @@ struct SpotPassingsSheet: View {
     }
 
     private func load() async {
-        state = .loading
+        // A list that is already there stays while it is refreshed.
+        if case .loaded = state {} else { state = .loading }
         do {
             let response = try await PassingsAPI.shared.passings(latitude: spot.latitude,
                                                                  longitude: spot.longitude)
@@ -153,11 +180,10 @@ private struct PassingRow: View {
         return formatter
     }()
 
-    /// "10:12", or "10:31–10:33" for a stop with arrival and departure. When nothing
-    /// is left today the server sends tomorrow's boats, which are marked as such.
+    /// "10:12", or "10:31–10:33" for a stop with arrival and departure. Tomorrow's
+    /// boats are marked as such.
     private var timeLabel: String {
-        let isTomorrow = passing.time > now && !Calendar.current.isDateInToday(passing.time)
-        return isTomorrow ? "Tomorrow\n\(clockLabel)" : clockLabel
+        passing.isTomorrow(now: now) ? "Tomorrow\n\(clockLabel)" : clockLabel
     }
 
     private var clockLabel: String {

@@ -198,6 +198,30 @@ struct DisplayOptionsSection: View {
             }
             .padding(.vertical, 12)
             .padding(.horizontal, 16)
+
+            Toggle(isOn: $appSettings.showFoilMatesDocks) {
+                HStack {
+                    Image("foilmates_mark")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 24, height: 24)
+                        .foregroundColor(Color("text-color"))
+                        .padding(.trailing, 6)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Show Foil Mates Docks")
+                            .foregroundColor(Color("text-color"))
+                            .font(.system(size: 17, weight: .regular))
+                        Text("Nearby pumpfoil docks from Foil Mates in the station view")
+                            .foregroundColor(Color("text-color").opacity(0.7))
+                            .font(.system(size: 14))
+                    }
+                }
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
             
             Toggle(isOn: $appSettings.enableAlbisClassFilter) {
                 HStack {

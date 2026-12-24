@@ -34,11 +34,19 @@ import Foundation
 
 struct Config {
     static let openWeatherApiKey = "PLACEHOLDER_API_KEY"
+    static let foilMatesApiKey = "PLACEHOLDER_FOILMATES_KEY"
 }
 EOF
 
 # Replace placeholder with actual API key
 sed -i '' "s/PLACEHOLDER_API_KEY/$OPENWEATHER_API_KEY/g" "Next Wave/Config.swift"
+
+# Foil Mates partner key (nearby docks). Optional: without it the app shows
+# the plain Foil Mates banner instead of the docks near a station.
+if [ -z "$FOILMATES_API_KEY" ]; then
+    echo "Warning: FOILMATES_API_KEY is not set, nearby Foil Mates docks will be unavailable"
+fi
+sed -i '' "s|PLACEHOLDER_FOILMATES_KEY|${FOILMATES_API_KEY:-}|g" "Next Wave/Config.swift"
 
 echo "Config.swift created successfully"
 echo "API Key: ${OPENWEATHER_API_KEY:0:10}..." # Show only first 10 chars for verification

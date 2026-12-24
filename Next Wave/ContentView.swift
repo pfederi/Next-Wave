@@ -62,6 +62,10 @@ struct ContentView: View {
                                 stationName: viewModel.selectedStation?.name,
                                 showPicker: $showingLocationPicker
                             )
+
+                            if let station = viewModel.selectedStation {
+                                FoilMatesStationEntry(station: station)
+                            }
                             
                             if viewModel.selectedStation != nil {
                                 if viewModel.isLoading {

@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### New
+- **Foil Mates docks nearby**: The station view shows pumpfoil docks from the Foil Mates community near the boat station (live from the Foil Mates partner API, within 1 km)
+  - Card below the station with the number of docks and the closest distance
+  - Sheet with each dock's distance, start types and infrastructure; tapping a dock opens it in Foil Mates (or its web page if the app isn't installed)
+  - If Foil Mates data is unavailable, a Foil Mates banner in the same place opens the Foil Mates app (or the App Store if it isn't installed)
+  - Can be turned off in Settings › Display Options ("Show Foil Mates Docks")
+- **Open stations from partner links**: Links like `nextwaveapp.ch/s/{uic}` (e.g. from Foil Mates) open the station's departures directly in the app
+
+### Fixed
+- **Station data**: Corrected the UIC numbers of Herrliberg, Lindau, Interlaken Ost and Engelberg-Wingreis
+
 ## Version 4.1.0 (August 31, 2026)
 
 ### New

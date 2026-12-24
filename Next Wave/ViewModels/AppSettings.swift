@@ -82,6 +82,12 @@ class AppSettings: ObservableObject {
         }
     }
 
+    @Published var showFoilMatesDocks: Bool {
+        didSet {
+            UserDefaults.standard.set(showFoilMatesDocks, forKey: "showFoilMatesDocks")
+        }
+    }
+
     @Published var enableWaveCheckIn: Bool {
         didSet {
             UserDefaults.standard.set(enableWaveCheckIn, forKey: "enableWaveCheckIn")
@@ -182,6 +188,9 @@ class AppSettings: ObservableObject {
         
         // Initialize showPromoTiles with default value true
         self.showPromoTiles = UserDefaults.standard.bool(forKey: "showPromoTiles", defaultValue: true)
+
+        // Foil Mates docks near the station (default on)
+        self.showFoilMatesDocks = UserDefaults.standard.bool(forKey: "showFoilMatesDocks", defaultValue: true)
 
         // Wave check-in feature (default on); identity defaults to not-yet-set
         self.enableWaveCheckIn = UserDefaults.standard.bool(forKey: "enableWaveCheckIn", defaultValue: true)

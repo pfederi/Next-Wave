@@ -1,6 +1,8 @@
-# Arc42 Architecture Documentation: Next Wave
+# arc42 Architecture Documentation: NextWave
 
-Version 1.0 | Date: November 2025
+Version 2.0 | December 2026 | App version 4.2.0
+
+This document describes the NextWave system as it is on `main` in December 2026. Besides the iOS app in this repository, NextWave spans several other components: the backend `next-wave-api`, the website `nextwavewapp`, the ship map `shipvisualization`, the Android app `NextWaveAndroid` and a self-hosted Supabase instance. Wherever a part is still planned or only exists on a branch, the text says so.
 
 ---
 
@@ -8,26 +10,41 @@ Version 1.0 | Date: November 2025
 
 ### 1.1 Requirements Overview
 
-Next Wave is an iOS app that helps wake surfers and foilers on Lake Zurich and other Swiss lakes catch their perfect wave. The app provides real-time boat schedules, smart notifications, and comprehensive weather information.
+NextWave helps wakethievers and pumpfoilers find boat waves on Swiss lakes. Every passenger boat leaves a wake that riders can catch. To do that, they need to know which boat passes which station and when.
+
+Core functions:
+
+| Area | Function |
+|---|---|
+| Timetable | Boat departures and arrivals per station and day, for all Swiss lakes with scheduled boat traffic |
+| Boat | Ship name per course (Lake Zurich), Albis-class filter (big boats, big waves) |
+| Conditions | Weather per departure, water temperature with 2-day forecast, water level with 40-day history |
+| Planning | Favorites, nearest station, map, "Best Surf Sessions" ranking, twilight phases |
+| Reminders | Local notifications before a departure, iPhone and Apple Watch widgets/complications |
+| Community | Wave check-ins with live counts, stats, badges, leaderboards, GPX-verified sessions (FoilMotion) |
+| Partners | Links that open a station directly in the app (`nextwaveapp.ch/s/{uic}`), nearby pumpfoil docks from Foil Mates |
+| Safety | Navigation rules on first launch, link to the Pumpfoilers Code of Conduct |
 
 ### 1.2 Quality Goals
 
-| Priority | Quality Goal | Description |
-|----------|--------------|-------------|
-| 1 | Performance | Fast loading times through intelligent caching (< 2s for departures) |
-| 2 | Reliability | High availability of schedule data through fallback mechanisms |
-| 3 | Usability | Intuitive navigation with maximum 2 clicks to goal |
-| 4 | Privacy | No data collection, all data stays on device |
-| 5 | Offline Capability | Core functions available without internet connection |
+| Priority | Quality goal | Motivation |
+|---|---|---|
+| 1 | **Reliability / graceful degradation** | The timetable must keep working when secondary sources (ship names, weather, water data, Supabase, Foil Mates) fail. |
+| 2 | **Respect for data providers** | Upstream sources are free and rate-limited (transport.opendata.ch, Alplakes, Foil Mates). NextWave must not overload them and must attribute them correctly. |
+| 3 | **Performance** | Departures should be visible within a few seconds of opening the app, also on a mobile connection at the lake. |
+| 4 | **Maintainability by a single developer** | The system is built and operated by one person in their spare time. Operations must be cheap and low-effort. |
+| 5 | **Privacy** | No accounts, no tracking. Community features work with anonymous sessions. |
 
 ### 1.3 Stakeholders
 
-| Role | Contact | Expectations |
-|------|---------|--------------|
-| Wake Surfers & Foilers | Community | Reliable wave predictions, precise timing information |
-| Developer | @pfederi | Maintainable, extensible codebase |
-| App Store Users | Public | Stable app without crashes, regular updates |
-| Shipping Companies | ZSG, etc. | Correct representation of schedules |
+| Stakeholder | Expectation |
+|---|---|
+| Riders (wakethievers, pumpfoilers) | Correct departures, quick overview, useful conditions, community features |
+| Developer / operator (Lakeshore Studios) | Low operating cost and effort, simple releases, few moving parts |
+| Foil Mates (partner app) | Stable links into NextWave, a partner API to find the nearest station for a spot |
+| Data providers (opendata.ch, ZSG, Eawag/Alplakes, BAFU via existenz.ch, OpenWeather, sunrise-sunset.org) | Moderate request volume, attribution where the license requires it |
+| Apple / Google | Compliance with App Store / Play Store guidelines |
+| Pumpfoiling community (pumpfoiling.community) | Safety rules and code of conduct are visible in the app |
 
 ---
 
@@ -35,28 +52,33 @@ Next Wave is an iOS app that helps wake surfers and foilers on Lake Zurich and o
 
 ### 2.1 Technical Constraints
 
-| Constraint | Explanation |
-|------------|-------------|
-| iOS 16+ | Minimum version for SwiftUI features |
-| watchOS 9+ | For Apple Watch companion app |
-| Swift 5.9+ | Programming language |
-| Xcode 15+ | Development environment |
-| Vercel | Serverless functions for backend APIs |
+| Constraint | Background |
+|---|---|
+| iOS 17.5+, watchOS 10.6+ | Deployment targets of the app, widget and watch targets |
+| Swift 5 language mode, SwiftUI | No strict concurrency mode yet; actors are used for API clients and caches |
+| One SPM dependency (`supabase-swift`) | Everything else uses Apple frameworks (MapKit, Charts, WidgetKit, WatchConnectivity, EventKit, CoreMotion, BackgroundTasks) |
+| No official API for ship assignments | The ZSG publishes which ship runs which course only on its website, so the backend scrapes it with a headless browser |
+| Rate limits upstream | transport.opendata.ch and Alplakes limit requests per client; Foil Mates allows 60 requests/minute per key |
+| Licensing | Alplakes data is CC BY 4.0 and must be attributed ("Data: Alplakes, Eawag (CC BY 4.0)") |
+| Self-hosted infrastructure | Backend, website and ship map run as containers on a single Coolify server; Supabase is self-hosted |
+| Secrets not in git | API keys live in a gitignored `Config.swift`; Xcode Cloud generates it from environment variables |
 
 ### 2.2 Organizational Constraints
 
-| Constraint | Explanation |
-|------------|-------------|
-| Open Source | MIT License, public GitHub repository |
-| Solo Development | Main developer: Patrick Federi |
-| Community-Driven | Feature requests from Pumpfoiling Community |
+| Constraint | Background |
+|---|---|
+| Solo developer | All development, operations and support by one person |
+| Budget | Free data sources, one rented server, no paid SaaS beyond the developer accounts |
+| Release channels | iOS via Xcode Cloud and App Store Connect, Android signed locally and uploaded to Google Play |
+| English only | A multi-language version (DE/FR/IT/EN) was built in 2026 and reverted; the app ships in English |
 
 ### 2.3 Conventions
 
-- **Code Style**: Swift Standard Library Conventions
-- **Branching**: Git Flow (main, develop, feature branches)
-- **Documentation**: Inline comments for complex logic
-- **Testing**: Manual testing before each release
+- MVVM with SwiftUI, `ObservableObject` view models injected as environment objects
+- Conventional commit messages (`feat:`, `fix:`, `chore:`), feature branches and pull requests into `main`
+- Supabase migrations in `supabase/migrations/YYYYMMDD_name.sql`, applied manually
+- Release notes in `RELEASE_NOTES.md` (published to the website) and `Next Wave/AppStoreReleaseNotes.txt` (App Store text)
+- Specs and plans for larger features in `docs/superpowers/`
 
 ---
 
@@ -66,90 +88,115 @@ Next Wave is an iOS app that helps wake surfers and foilers on Lake Zurich and o
 
 ```mermaid
 graph TB
-    subgraph NextWave["Next Wave App"]
-        iOS["iOS App"]
-        Watch["Watch App"]
-        Widgets["Widgets"]
+    Rider([Rider])
+    FoilMates([Foil Mates app])
+
+    subgraph NextWave
+        iOS[iOS app + widgets]
+        Watch[Apple Watch app]
+        Android[Android app]
+        API[next-wave-api]
+        Web[nextwaveapp.ch]
+        ShipViz[shipvisualization]
+        DB[(Supabase)]
     end
-    
-    subgraph External["External Systems"]
-        Transport["transport.opendata.ch<br/>(Schedule data)"]
-        Weather["OpenWeather API<br/>(Weather data)"]
-        Sun["Sunrise-Sunset.org<br/>(Sun times)"]
-        Vercel["Custom Vercel API<br/>(Ship assignments)"]
-        Meteo["MeteoNews<br/>(Water levels)"]
-        Alplakes["Alplakes API (Eawag)<br/>(Water temperature & forecasts)"]
-        OSM["OpenStreetMap<br/>(Map data)"]
-    end
-    
-    iOS --> Transport
-    iOS --> Weather
+
+    OpenData[transport.opendata.ch]
+    ZSG[ZSG ship assignments website]
+    Alplakes[Alplakes / Eawag]
+    BAFU[BAFU hydrology via api.existenz.ch]
+    OWM[OpenWeather]
+    Sun[sunrise-sunset.org]
+    FMAPI[Foil Mates partner API]
+
+    Rider --> iOS
+    Rider --> Watch
+    Rider --> Android
+    FoilMates -- "nearest station" --> API
+    FoilMates -- "station link" --> Web
+    Web -- "opens" --> iOS
+
+    iOS --> OpenData
+    Watch --> OpenData
+    iOS --> API
+    iOS --> OWM
     iOS --> Sun
-    iOS --> Vercel
-    iOS --> Meteo
-    iOS --> Alplakes
-    iOS --> OSM
-    
-    Watch --> Transport
-    Watch --> Weather
-    
-    Widgets --> Transport
+    iOS --> FMAPI
+    iOS --> DB
+    iOS --> Web
+    API --> ZSG
+    API --> Alplakes
+    API --> BAFU
+    ShipViz --> OpenData
+    ShipViz --> API
+    Web --> DB
 ```
+
+| Partner | Input to NextWave | Output from NextWave |
+|---|---|---|
+| Rider | Station selection, favorites, settings, check-ins, GPX files | Departures, conditions, notifications, widgets, stats |
+| transport.opendata.ch | Stationboard (departures/arrivals), connections | – |
+| ZSG website (`einsatzderschiffe.zsg.ch`) | Ship per course for the next 7 days | – |
+| Alplakes (Eawag) | Simulated surface temperature and 2-day forecast per lake | Attribution in the app |
+| BAFU hydrology (via `api.existenz.ch`) | Current lake levels | – |
+| OpenWeather | Weather forecast per station | – |
+| sunrise-sunset.org | Sunrise, sunset and twilight times | – |
+| Foil Mates | Nearby pumpfoil docks (partner API) | Nearest-station lookup (partner API), station links |
+| Supabase (self-hosted) | Check-in counts, stats, leaderboards, water-level history, promo tiles | Check-ins, profiles, verified sessions, daily water levels |
 
 ### 3.2 Technical Context
 
-**Incoming Interfaces:**
-
-| Interface | Technology | Purpose |
-|-----------|------------|---------|
-| transport.opendata.ch | REST API | Real-time schedule data for Swiss ferries |
-| OpenWeather API | REST API | Weather forecasts (temperature, wind, pressure) |
-| Sunrise-Sunset.org | REST API | Sunrise/sunset times |
-| Custom Vercel API | REST API | Ship assignments for Lake Zurich (web scraping) |
-| Alplakes API (Eawag) | REST API | Water temperature & 2-day forecasts (scientific data) |
-| MeteoNews API | REST API | Water levels |
-| OpenStreetMap | Tile Server | Map rendering |
-
-**Outgoing Interfaces:**
-
-| Interface | Technology | Purpose |
-|-----------|------------|---------|
-| UserNotifications | iOS Framework | Local push notifications |
-| WidgetKit | iOS Framework | Home screen & lock screen widgets |
-| WatchConnectivity | iOS Framework | Data synchronization with Apple Watch |
-| CoreLocation | iOS Framework | GPS positioning |
+| Interface | Protocol / format | Used by | Notes |
+|---|---|---|---|
+| `transport.opendata.ch/v1/stationboard`, `/v1/connections` | HTTPS, JSON | iOS app, Watch app, shipvisualization | Filtered to boats (`category == "BAT"`, `transportations[]=ship`) |
+| `api.nextwaveapp.ch/ships` | HTTPS, JSON | iOS app, shipvisualization | Ship per course, 7 days, Lake Zurich |
+| `api.nextwaveapp.ch/water-temperature` | HTTPS, JSON | iOS app | Lake levels (name kept for compatibility; `temperature` is always `null`) |
+| `api.nextwaveapp.ch/lake-temperatures` | HTTPS, JSON | iOS app | 16 lakes, current temperature, 2-day forecast, attribution |
+| `api.nextwaveapp.ch/v1/stations/nearest` | HTTPS, JSON, Bearer key | Partners (Foil Mates) | Nearest station within 2 km and its app link |
+| `nextwaveapp.ch/s/{uic}` | Universal Link / App Link | Partners, shared links | Opens the station in the app, otherwise a download page |
+| `nextwaveapp.ch/.well-known/apple-app-site-association` | JSON | iOS | Paths `/s/*` and `/p` |
+| `nextwaveapp.ch/.well-known/assetlinks.json` | JSON | Android | Built from `ANDROID_APP_SHA256` |
+| `www.nextwaveapp.ch/api/promo-tiles.json` | HTTPS, JSON | iOS app, Android app | Promo/info tiles from Supabase |
+| `foilmates.com/api/partner/docks/nearby` | HTTPS, JSON, `X-Api-Key` | iOS app | Up to 10 docks, sorted by distance |
+| `api.openweathermap.org/data/2.5/forecast` | HTTPS, JSON | iOS app | API key in `Config.swift` |
+| `api.sunrise-sunset.org/json` | HTTPS, JSON | iOS app | Fixed Swiss coordinates |
+| Supabase (`nextwaveapp.db.lakeshorestudios.ch`) | PostgREST, RPC, Realtime (WebSocket) | iOS app, Android app, website | Anonymous auth, row-level security |
+| OSM / OpenSeaMap tiles | HTTPS, PNG | iOS map | Base map and boat routes |
+| `shipvisualization.nextwaveapp.ch/api/passings` | HTTPS, JSON | iOS app (planned, release 4.3.0) | Boats passing an arbitrary point (`/p` links) |
 
 ---
 
 ## 4. Solution Strategy
 
+| Goal | Approach |
+|---|---|
+| Reliability | The timetable comes straight from transport.opendata.ch. Everything else is optional: each secondary source fails on its own and the UI hides the affected element or falls back to a simpler source. |
+| Respect for data providers | Fragile or rate-limited sources (ZSG scraping, Alplakes, BAFU) are fetched only by the backend, on a schedule, and served to all clients from a file cache. Apps make one request per source instead of one per lake. |
+| Performance | Parallel loading on app start, in-memory caches in actors, request de-duplication, `URLCache` (50 MB memory / 100 MB disk), stale-while-revalidate in the backend. |
+| Low operating effort | Native SwiftUI app with a single dependency; small Next.js services on one Coolify server with auto-deploy from `main`; Supabase for everything that needs a database. |
+| Privacy | Anonymous Supabase sessions, no accounts, no analytics SDK. Location is used on the device to find the nearest station and is not sent to NextWave services. |
+| Partner integration | A stable link format (`nextwaveapp.ch/s/{uic}`, UIC = official station number) plus a small authenticated partner API that maps coordinates to a station link. |
+
 ### 4.1 Technology Decisions
 
-| Decision | Rationale |
-|----------|-----------|
-| SwiftUI | Modern, declarative UI, cross-platform (iOS/watchOS) |
-| Swift Concurrency (async/await) | Non-blocking API calls, better performance |
-| MVVM Architecture | Clear separation of UI and business logic |
-| App Groups | Data sharing between app, widgets, and watch |
-| Vercel Serverless | Cost-effective backend solution for web scraping |
+| Area | Technology | Why |
+|---|---|---|
+| iOS / watchOS UI | SwiftUI, WidgetKit, WatchConnectivity | Native, one code base for app, widgets and watch |
+| iOS architecture | MVVM, actors for API clients | Clear separation, thread-safe caches |
+| Community backend | Supabase (self-hosted): Postgres, RLS, RPC, Realtime, pg_cron | Database, auth and realtime without own server code |
+| Aggregation backend | Next.js 14 (app router, route handlers only), TypeScript, Puppeteer + cheerio | Small JSON API, headless Chromium for the ZSG scraper |
+| Website | Next.js 14, Tailwind | Marketing site, deep-link endpoints, small APIs |
+| Ship map | Next.js 15, React 19, Leaflet/MapLibre | Live boat positions interpolated from timetables |
+| Android | Kotlin, Jetpack Compose, MVVM, Retrofit | Native Android app with a subset of the iOS features |
+| Hosting | Coolify on a single server (Railpack builds), Xcode Cloud, Google Play | Cheap, self-managed, auto-deploy |
 
 ### 4.2 Architecture Patterns
 
-**MVVM (Model-View-ViewModel)**
-- **Models**: Data structures (Journey, Lake, Station, etc.)
-- **Views**: SwiftUI Views (ContentView, DeparturesListView, etc.)
-- **ViewModels**: Business logic (ScheduleViewModel, LakeStationsViewModel, etc.)
-
-**Repository Pattern**
-- API layer abstracts external data sources
-- Caching strategies implemented in API services
-
-### 4.3 Quality Assurance
-
-- **Caching**: 24h cache for ship names, weather, and water temperature
-- **Error Handling**: Graceful degradation on API failures
-- **Offline Support**: Cached data remains available
-- **Performance**: Parallel API calls with TaskGroups
+- **MVVM** in the apps: views bind to `@Published` state of view models; view models call API clients and services.
+- **Backend-for-frontend for fragile sources:** `next-wave-api` turns scraping and rate-limited APIs into stable, cached JSON endpoints.
+- **Stale-while-revalidate:** the backend answers from its cache immediately and refreshes in the background when the cache is stale.
+- **Graceful degradation:** every optional data source has a defined fallback (see 8.2).
+- **Shared container:** app, widgets and watch exchange data through the App Group `group.com.federi.Next-Wave`.
 
 ---
 
@@ -159,695 +206,284 @@ graph TB
 
 ```mermaid
 graph TB
-    subgraph System["Next Wave System"]
-        iOS["iOS App"]
-        Watch["Watch App"]
-        Widgets["Widgets"]
-        Shared["Shared Data<br/>(App Groups)"]
-        
-        iOS --> Shared
-        Watch --> Shared
-        Widgets --> Shared
-        Watch -.sync.-> iOS
+    subgraph Clients
+        iOS[iOS app<br/>this repo]
+        Widgets[iPhone widgets]
+        Watch[Watch app + complications]
+        Android[Android app<br/>NextWaveAndroid]
     end
-    
-    style Shared fill:#e1f5ff
+
+    subgraph "Coolify server"
+        API[next-wave-api<br/>api.nextwaveapp.ch]
+        Web[nextwavewapp<br/>nextwaveapp.ch]
+        ShipViz[shipvisualization<br/>shipvisualization.nextwaveapp.ch]
+    end
+
+    DB[(Supabase<br/>self-hosted)]
+    Legacy[vesseldata-api.vercel.app<br/>legacy]
+
+    iOS --> API
+    iOS --> DB
+    iOS --> Web
+    Widgets -. App Group .- iOS
+    Watch -. WatchConnectivity .- iOS
+    Android --> DB
+    Android --> Legacy
+    Web --> DB
+    Web --> API
+    ShipViz --> API
 ```
 
-### 5.2 Level 2: iOS App Components
+| Building block | Repository | Responsibility |
+|---|---|---|
+| iOS app | `pfederi/Next-Wave` (this repo) | Main product: timetable, conditions, community, partner features |
+| iPhone widgets | this repo (`NextWaveWidget/`) | Next departures of favorites, no network access of their own |
+| Watch app + complications | this repo (`Next Wave Watch Watch App/`, `NextWaveWatchWidgetExtension/`) | Favorites' departures on the wrist; loads departures itself |
+| Android app | `pfederi/NextWaveAndroid` | Subset of the iOS features (no widgets, notifications or map) |
+| next-wave-api | `pfederi/next-wave-api` | Ships, water levels, lake temperatures, partner API |
+| nextwavewapp | `pfederi/nextwavewapp` | Website, universal/app link files, station link pages, promo tiles, release notes |
+| shipvisualization | `pfederi/shipvisualization` | Live map of boat positions on 18 lakes and rivers, passings API |
+| Supabase | self-hosted | Check-ins, gamification, verified sessions, water-level history, promo tiles |
+| vesseldata-api (legacy) | – | Old Vercel deployment, still used by the released Android app; to be switched off |
+
+### 5.2 Level 2: iOS App
 
 ```mermaid
 graph TB
-    subgraph iOS["iOS App"]
-        subgraph Views["Views Layer"]
-            ContentView["ContentView"]
-            DeparturesListView["DeparturesListView"]
-            DateSelectionView["DateSelectionView<br/>(Pill Navigation)"]
-            LocationPickerView["LocationPickerView"]
-            SettingsView["SettingsView"]
-            WaveAnalyticsView["WaveAnalyticsView"]
-            TemperatureForecastView["TemperatureForecastView"]
-        end
-        
-        subgraph ViewModels["ViewModels Layer"]
-            ScheduleVM["ScheduleViewModel"]
-            LakeStationsVM["LakeStationsViewModel"]
-            WaveAnalyticsVM["WaveAnalyticsViewModel"]
-            AppSettings["AppSettings"]
-        end
-        
-        subgraph API["API Layer"]
-            TransportAPI["TransportAPI<br/>(Schedule data)"]
-            WeatherAPI["WeatherAPI<br/>(Weather data)"]
-            VesselAPI["VesselAPI<br/>(Ship names)"]
-            MeteoNewsAPI["MeteoNewsAPI<br/>(Water levels & temp fallback)"]
-            AlplakesAPI["AlplakesAPI<br/>(Water temperature & forecasts)"]
-            PromoTileAPI["PromoTileAPI<br/>(Dynamic promo tiles)"]
-        end
-        
-        subgraph Models["Models Layer"]
-            Journey["Journey, Lake, Station"]
-            DepartureInfo["DepartureInfo, FavoriteStation"]
-            Analytics["WaveAnalytics, SunTimes"]
-        end
-        
-        Views --> ViewModels
-        ViewModels --> API
-        API --> Models
+    subgraph Views
+        Content[ContentView<br/>NavigationStack]
+        Departures[DeparturesListView<br/>DepartureRowView]
+        Map[MapView]
+        Stats[StatsView]
+        Settings[SettingsView]
     end
-    
-    style Views fill:#e3f2fd
-    style ViewModels fill:#fff3e0
-    style API fill:#f3e5f5
-    style Models fill:#e8f5e9
+
+    subgraph ViewModels
+        LakeVM[LakeStationsViewModel]
+        ScheduleVM[ScheduleViewModel]
+        AppSettings[AppSettings]
+        Checkin[CheckinStore]
+        StatsStore[StatsStore]
+        Analytics[WaveAnalyticsViewModel]
+        GPX[GPXImportCoordinator]
+    end
+
+    subgraph API
+        Transport[TransportAPI]
+        Vessel[VesselAPI]
+        MeteoNews[MeteoNewsAPI<br/>water levels]
+        Alplakes[AlplakesAPI]
+        Weather[WeatherAPI]
+        Docks[FoilDocksAPI]
+        Promo[PromoTileAPI]
+        Supa[SupabaseManager<br/>CheckinAPI, StatsAPI,<br/>VerifiedRidesAPI, WaterLevelHistoryAPI]
+    end
+
+    subgraph Services
+        Parser[GPXParser]
+        Matcher[WaveMatcher]
+        Metrics[SessionMetrics]
+    end
+
+    Shared[SharedDataManager<br/>App Group]
+
+    Content --> LakeVM
+    Departures --> ScheduleVM
+    Stats --> StatsStore
+    LakeVM --> Transport
+    LakeVM --> MeteoNews
+    LakeVM --> Alplakes
+    Departures --> Docks
+    LakeVM --> Promo
+    ScheduleVM --> Vessel
+    ScheduleVM --> Weather
+    Checkin --> Supa
+    StatsStore --> Supa
+    Analytics --> Supa
+    GPX --> Parser
+    GPX --> Matcher
+    GPX --> Metrics
+    GPX --> Supa
+    LakeVM --> Shared
 ```
 
-### 5.3 Key Components
+| Folder | Content |
+|---|---|
+| `Next Wave/NextWaveApp.swift` | App entry: URL cache, notification delegate, background tasks, environment objects, preloading, deep links, `.gpx` import |
+| `Next Wave/Views/` | SwiftUI screens and components |
+| `Next Wave/ViewModels/` | View models (see table below) |
+| `Next Wave/API/` | One client per external source, mostly actors with their own cache |
+| `Next Wave/Models/` | Codable models, `FavoriteStationsManager`, `SunTimeService`, lake reference levels |
+| `Next Wave/Services/` | GPX parsing, matching rides to boats, session metrics, geo math |
+| `Next Wave/Utilities/` | Helpers, e.g. the flip gesture detector |
+| `Next Wave/Data/` | Bundled `stations.json` (lakes and stations with UIC and coordinates), `schedule_periods.json` |
+| `Next Wave/Shared/` | `SharedDataManager` for the App Group |
 
-#### 5.3.1 ScheduleViewModel
-**Responsibility**: Management of departure data and business logic
+| View model | Responsibility |
+|---|---|
+| `LakeStationsViewModel` | Lakes and stations, selected station and date, departures, nearest station, water temperature and levels, promo tiles, midnight refresh |
+| `ScheduleViewModel` | Turns departures into wave events, ship names, sun times, weather per wave, notifications, Albis-class filter |
+| `AppSettings` | All toggles and the theme |
+| `CheckinStore` | Check-ins and live counts (Supabase Realtime) |
+| `StatsStore` | Stats, badges, leaderboards, verified stats |
+| `WaveAnalyticsViewModel` | Session ranking, water-level history |
+| `GPXImportCoordinator` | GPX import, matching to boats, upload of verified sessions |
 
-**Interfaces**:
-- `loadDepartures(for station: Station, date: Date)` - Loads departures
-- `refreshDepartures()` - Refreshes data
-- `scheduleNotification(for departure: Journey)` - Schedules notification
+### 5.3 Level 2: next-wave-api
 
-**Dependencies**: TransportAPI, WeatherAPI, VesselAPI
+| Route | Module | Upstream | Cache |
+|---|---|---|---|
+| `GET /ships` | `lib/scraper.ts`, `lib/cache.ts` | File cache written by `/ships/refresh` | `/app/cache/ships.json`; 503 if empty |
+| `POST /ships/refresh` | Puppeteer + cheerio | `einsatzderschiffe.zsg.ch`, 7 days | Triggered daily by a Coolify cron job; protected by a secret |
+| `GET /water-temperature` | water levels | `api.existenz.ch/apiv1/hydro/latest` (BAFU), one station per lake | File cache, 1 h, falls back to the last cache |
+| `GET /lake-temperatures` | `lib/lake-temperatures.ts` | `alplakes-api.eawag.ch` (Simstrat), one request per lake, 2 s apart | File cache, 3 h, stale-while-revalidate, stops on HTTP 429 |
+| `GET /v1/stations/nearest` | `lib/partner-auth.ts`, stations | Bundled `data/stations.json` | `Cache-Control: private, max-age=86400` |
 
-#### 5.3.2 TransportAPI
-**Responsibility**: Communication with transport.opendata.ch
+Partner keys have the form `nw_<partner>_<random>`. Only their SHA-256 hashes are stored (environment variable `PARTNER_API_KEYS`). Keys are created with `npm run create-api-key -- <partner>`. The partner documentation is in `docs/partner-api.md`.
 
-**Interfaces**:
-- `getStationboard(stationId: String, for date: Date) async throws -> [Journey]`
+### 5.4 Level 2: Website (nextwavewapp)
 
-**Caching**: In-memory cache for queries
+| Part | Responsibility |
+|---|---|
+| Marketing pages | Home, privacy, supporters, release notes (from a public GitHub Gist), embedded ship map |
+| `/.well-known/apple-app-site-association` | Universal links for `/s/*` and `/p` (app ID `CD7648W7NV.com.federi.Next-Wave`) |
+| `/.well-known/assetlinks.json` | Android App Links, generated from `ANDROID_APP_SHA256` |
+| `/s/{uic}` | Fallback page for station links when the app is not installed (store links, "open in app") |
+| `/p` | Fallback page for spot links (prepared for release 4.3.0) |
+| `/api/promo-tiles.json` | Active promo/info tiles from Supabase |
+| Supporter and admin APIs | Buy Me a Coffee webhook, supporter list, admin dashboard for the ship cache |
 
-#### 5.3.3 VesselAPI
-**Responsibility**: Fetching ship assignments
+### 5.5 Level 2: Widgets and Watch
 
-**Interfaces**:
-- `getShipName(for courseNumber: String, date: Date) async -> String?`
-- `preloadData() async` - Preloads data
-- `clearCache()` - Manually clears all cached vessel data
-
-**Caching**: 24h cache with date as key
-- Manual cache clearing available via Settings > Data Management
-- Useful for troubleshooting or forcing immediate updates
-
-#### 5.3.4 AppSettings
-**Responsibility**: User preferences and app configuration
-
-**Settings**:
-- `theme`: Light, dark, or system theme
-- `showNearestStation`: Show nearest station on home screen
-- `showWeatherInfo`: Display weather information
-- `enableAlbisClassFilter`: Enable device flip gesture for Albis-Class filter (Zürichsee only)
-- `useNearestStationForWidget`: Widget mode (nearest station vs favorites)
-- `showPromoTiles`: Enable/disable dynamic promo tiles
-- `dismissedPromoTileIds`: Set of dismissed promo tile IDs
-
-**Storage**: UserDefaults
-
-#### 5.3.5 SharedDataManager
-**Responsibility**: Data exchange between app, widgets, and watch
-
-**Interfaces**:
-- `saveNextDepartures(_ departures: [DepartureInfo])`
-- `loadNextDepartures() -> [DepartureInfo]`
-- `saveWidgetSettings(_ settings: WidgetSettings)`
-
-**Storage**: UserDefaults with App Group container
+| Component | Data source | Refresh |
+|---|---|---|
+| iPhone widgets (`NextWaveiPhoneWidget`, "Next 3") | `nextDepartures` in the App Group, written by the app for today and the next two days | Timeline; data refreshed on app background (if older than 30 min), by the `com.nextwave.widget-refresh` background task and on favorite changes |
+| Watch app | Favorites and settings from the iPhone via WatchConnectivity; departures directly from transport.opendata.ch | Timers in `WatchViewModel` |
+| Watch complications | Watch App Group | Every 5 minutes |
 
 ---
 
 ## 6. Runtime View
 
-### 6.1 Scenario: Loading Departures
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant ContentView
-    participant ViewModel
-    participant TransportAPI
-    participant API as transport.opendata.ch
-    
-    User->>ContentView: Select Station
-    ContentView->>ViewModel: loadDepartures()
-    ViewModel->>TransportAPI: getStationboard()
-    TransportAPI->>API: HTTP GET
-    API-->>TransportAPI: JSON Response
-    TransportAPI-->>ViewModel: [Journey]
-    ViewModel-->>ContentView: [Journey]
-    ContentView-->>User: Display Departures
-```
-
-### 6.2 Scenario: Widget Update
-
-```mermaid
-sequenceDiagram
-    participant Widget
-    participant SharedDataManager
-    participant AppGroups as App Groups<br/>(UserDefaults)
-    participant iOSApp as iOS App
-    
-    Widget->>SharedDataManager: Timeline Request
-    SharedDataManager->>AppGroups: loadNextDepartures()
-    AppGroups-->>SharedDataManager: [DepartureInfo]
-    SharedDataManager-->>Widget: [DepartureInfo]
-    Widget->>Widget: Display Widget
-    
-    Note over iOSApp,AppGroups: iOS App writes data<br/>to App Groups periodically
-    iOSApp->>AppGroups: saveNextDepartures()
-```
-
-### 6.3 Scenario: Loading Ship Names (with Caching)
-
-```mermaid
-sequenceDiagram
-    participant ViewModel
-    participant VesselAPI
-    participant Cache as Cache<br/>(UserDefaults)
-    participant VercelAPI as Vercel API
-    
-    ViewModel->>VesselAPI: getShipName(course, date)
-    VesselAPI->>Cache: Check Cache
-    
-    alt Cache Hit
-        Cache-->>VesselAPI: Ship Name
-        VesselAPI-->>ViewModel: Ship Name
-    else Cache Miss
-        VesselAPI->>VercelAPI: HTTP GET /api/ships
-        VercelAPI-->>VesselAPI: Ship Data (JSON)
-        VesselAPI->>Cache: Store in Cache (24h)
-        VesselAPI-->>ViewModel: Ship Name
-    end
-```
-
----
-
-### 6.4 Scenario: Loading Weather Data
-
-```mermaid
-sequenceDiagram
-    participant ViewModel
-    participant WeatherAPI
-    participant Cache as In-Memory Cache
-    participant OpenWeather as OpenWeather API
-    
-    ViewModel->>WeatherAPI: getWeather(station)
-    WeatherAPI->>Cache: Check Cache (6h validity)
-    
-    alt Cache Valid
-        Cache-->>WeatherAPI: Weather Data
-    else Cache Expired/Missing
-        WeatherAPI->>OpenWeather: HTTP GET /forecast
-        OpenWeather-->>WeatherAPI: Weather Data (JSON)
-        WeatherAPI->>Cache: Store in Cache (6h)
-    end
-    
-    WeatherAPI->>WeatherAPI: Calculate pressure trend
-    WeatherAPI->>WeatherAPI: Match forecast to departure times
-    WeatherAPI-->>ViewModel: Weather Data per Departure
-```
-
----
-
-### 6.5 Scenario: Loading Sun Times and Daylight Phase Icons
-
-```mermaid
-sequenceDiagram
-    participant ViewModel
-    participant SunTimeService
-    participant Cache as UserDefaults Cache
-    participant SunAPI as Sunrise-Sunset.org API
-    participant DepartureView
-    
-    ViewModel->>SunTimeService: getSunTimes(date)
-    SunTimeService->>Cache: Check Cache (24h validity)
-    
-    alt Cache Valid
-        Cache-->>SunTimeService: Sun Times Data
-    else Cache Expired/Missing
-        SunTimeService->>SunAPI: HTTP GET /json?lat=...&lng=...&date=...
-        SunAPI-->>SunTimeService: Sun Times (JSON)<br/>• Sunrise<br/>• Sunset<br/>• Civil Twilight Begin<br/>• Civil Twilight End
-        SunTimeService->>Cache: Store in Cache (24h)
-    end
-    
-    SunTimeService-->>ViewModel: Sun Times
-    ViewModel->>ViewModel: Store sunTimes in @Published property
-    
-    DepartureView->>DepartureView: For each departure:<br/>getDaylightPhaseIcon(departureTime)
-    DepartureView->>DepartureView: Compare departure time with:<br/>• Sunrise/Sunset<br/>• Civil Twilight times
-    
-    alt Full Daylight (After Sunrise, Before Sunset)
-        DepartureView->>DepartureView: Show sun.max.fill icon (☀️)
-    else During Twilight Period
-        alt Morning Twilight (Before Sunrise)
-            DepartureView->>DepartureView: Show sunrise.fill icon (🌅)
-        else Evening Twilight (After Sunset)
-            DepartureView->>DepartureView: Show sunset.fill icon (🌅)
-        end
-    else Full Darkness
-        DepartureView->>DepartureView: Show moon.fill icon (🌙)
-    end
-```
-
-**Key Features:**
-- Visual daylight phase indicators for all departures
-- Three distinct phases: Sun (daylight), Twilight (dawn/dusk), Moon (night)
-- Instant session planning with quick visual feedback
-- Uses local sunrise/sunset times for station location
-- Icons displayed consistently across departure list, favorites, and search
-- Graceful degradation if API unavailable (no icon shown)
-- Cached data prevents excessive API calls
-
----
-
-### 6.6 Scenario: Watch Connectivity Sync
-
-```mermaid
-sequenceDiagram
-    participant iOSApp
-    participant WatchConnectivity
-    participant WatchApp
-    participant WatchUI
-    
-    iOSApp->>iOSApp: User adds/removes favorite
-    iOSApp->>WatchConnectivity: updateApplicationContext(favorites)
-    WatchConnectivity->>WatchApp: didReceiveApplicationContext
-    WatchApp->>WatchApp: Update local favorites
-    WatchApp->>WatchUI: Refresh UI
-    
-    Note over iOSApp,WatchApp: Automatic sync when<br/>iPhone and Watch are paired
-```
-
----
-
-### 6.7 Scenario: Notification Scheduling
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant DepartureView
-    participant NotificationManager
-    participant UNUserNotificationCenter
-    
-    User->>DepartureView: Tap notification button
-    DepartureView->>DepartureView: Select time (3/5/10/15 min)
-    DepartureView->>NotificationManager: scheduleNotification(departure, time)
-    NotificationManager->>UNUserNotificationCenter: Request permission
-    
-    alt Permission Granted
-        UNUserNotificationCenter-->>NotificationManager: Authorized
-        NotificationManager->>NotificationManager: Calculate trigger time
-        NotificationManager->>UNUserNotificationCenter: Add notification request
-        UNUserNotificationCenter-->>NotificationManager: Success
-        NotificationManager-->>DepartureView: Notification scheduled
-        DepartureView-->>User: Show confirmation
-    else Permission Denied
-        UNUserNotificationCenter-->>NotificationManager: Denied
-        NotificationManager-->>DepartureView: Permission error
-        DepartureView-->>User: Show settings link
-    end
-```
-
----
-
-### 6.8 Scenario: Finding Nearest Station
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant App
-    participant LocationManager
-    participant LakeStationsViewModel
-    participant TransportAPI
-    
-    User->>App: Open app
-    App->>LocationManager: Request location permission
-    
-    alt Permission Granted
-        LocationManager-->>App: Location authorized
-        LocationManager->>LocationManager: Start location updates
-        LocationManager-->>LakeStationsViewModel: Current location
-        LakeStationsViewModel->>LakeStationsViewModel: Load all stations
-        LakeStationsViewModel->>LakeStationsViewModel: Calculate distances
-        LakeStationsViewModel->>LakeStationsViewModel: Find nearest station
-        LakeStationsViewModel->>TransportAPI: Load departures for nearest
-        TransportAPI-->>LakeStationsViewModel: [Journey]
-        LakeStationsViewModel-->>App: Display nearest station
-    else Permission Denied
-        LocationManager-->>App: Location denied
-        App->>App: Hide nearest station feature
-        App->>App: Show only favorites
-    end
-```
-
----
-
-### 6.9 Scenario: Wave Analytics Calculation
+### 6.1 App Start and Departures
 
 ```mermaid
 sequenceDiagram
     participant User
-    participant AnalyticsView
-    participant WaveAnalyticsViewModel
-    participant ScheduleViewModel
-    participant SunTimesAPI
-    
-    User->>AnalyticsView: Open Analytics
-    AnalyticsView->>WaveAnalyticsViewModel: Calculate analytics
-    WaveAnalyticsViewModel->>ScheduleViewModel: Get all departures for date
-    ScheduleViewModel-->>WaveAnalyticsViewModel: [Journey with ship names]
-    WaveAnalyticsViewModel->>SunTimesAPI: Get sun times for date
-    SunTimesAPI-->>WaveAnalyticsViewModel: Sunrise, sunset, twilight
-    
-    WaveAnalyticsViewModel->>WaveAnalyticsViewModel: Calculate wave ratings
-    WaveAnalyticsViewModel->>WaveAnalyticsViewModel: Find best sessions (1-2h)
-    WaveAnalyticsViewModel->>WaveAnalyticsViewModel: Apply daylight penalties
-    WaveAnalyticsViewModel->>WaveAnalyticsViewModel: Sort by quality score
-    WaveAnalyticsViewModel->>WaveAnalyticsViewModel: Calculate wave frequency
-    
-    WaveAnalyticsViewModel-->>AnalyticsView: Analytics data
-    AnalyticsView-->>User: Display timeline & sessions
-```
+    participant App as NextWaveApp
+    participant LakeVM as LakeStationsViewModel
+    participant Transport as transport.opendata.ch
+    participant API as api.nextwaveapp.ch
 
----
-
-### 6.10 Scenario: Background Widget Data Refresh
-
-```mermaid
-sequenceDiagram
-    participant System as iOS System
-    participant BackgroundTask
-    participant FavoritesManager
-    participant TransportAPI
-    participant SharedData
-    participant Widget
-    
-    System->>BackgroundTask: Trigger at 17:00
-    BackgroundTask->>FavoritesManager: loadDepartureDataForWidgets()
-    
-    loop For each favorite station
-        FavoritesManager->>TransportAPI: getStationboard(today)
-        TransportAPI-->>FavoritesManager: Today's departures
-        
-        alt Less than 15 departures today
-            FavoritesManager->>TransportAPI: getStationboard(tomorrow)
-            TransportAPI-->>FavoritesManager: Tomorrow's departures
-        end
+    User->>App: Open app
+    par Preload
+        App->>App: WeatherAPI preload
+        App->>API: GET /water-temperature (levels)
+        App->>API: GET /ships
     end
-    
-    FavoritesManager->>FavoritesManager: Take up to 25 departures per station
-    FavoritesManager->>SharedData: saveNextDepartures([DepartureInfo])
-    FavoritesManager->>Widget: reloadAllTimelines()
-    Widget->>Widget: Update display
-    
-    BackgroundTask->>System: Task completed
+    App->>LakeVM: Load stations.json, restore favorites
+    User->>LakeVM: Select station
+    LakeVM->>Transport: GET /v1/stationboard (limit 420)
+    Transport-->>LakeVM: Journeys
+    LakeVM->>LakeVM: Filter category BAT, cache per station and date
+    LakeVM-->>User: Departure list
+    Note over LakeVM: Ship names, weather and sun times<br/>are added as they arrive
 ```
 
----
+If transport.opendata.ch fails, the user sees an error message with a retry. There is no offline timetable.
 
-### 6.11 Scenario: Device Flip Gesture (Theme Toggle)
+### 6.2 Ship Names
+
+1. The Coolify cron job calls `POST /ships/refresh` once a night (around 03:00 Swiss time).
+2. The backend opens the ZSG page in headless Chromium, steps through 7 days and stores ship per course in `/app/cache/ships.json`.
+3. `VesselAPI` in the app loads `GET /ships` once and keeps it in memory until 04:00 the next day. Parallel requests share one task.
+4. `ScheduleViewModel` looks up the ship by course number. If there is none, the row simply shows no ship name.
+
+### 6.3 Water Temperature and Water Level
 
 ```mermaid
 sequenceDiagram
-    actor User
-    participant Device as Device Motion
-    participant ShakeDetector
-    participant AppSettings
-    participant UI
-    
-    User->>Device: Flip device 180°
-    Device->>ShakeDetector: Motion update
-    ShakeDetector->>ShakeDetector: Detect roll rotation
-    ShakeDetector->>ShakeDetector: Check cooldown (3s)
-    
-    alt In Departure View
-        ShakeDetector->>ViewModel: Toggle Albis filter
-        ViewModel->>ViewModel: Filter departures
-        ViewModel->>UI: Update departure list
-        ShakeDetector->>Device: Haptic feedback (notification)
-    else In Other Views
-        ShakeDetector->>AppSettings: Toggle theme
-        AppSettings->>AppSettings: Switch light/dark mode
-        AppSettings->>UI: Apply new theme
-        ShakeDetector->>Device: Haptic feedback (impact)
+    participant VM as LakeStationsViewModel
+    participant AL as AlplakesAPI (app)
+    participant MN as MeteoNewsAPI (app)
+    participant API as next-wave-api
+    participant Eawag as Alplakes
+    participant BAFU as api.existenz.ch
+    participant DB as Supabase
+
+    VM->>MN: Water levels
+    MN->>API: GET /water-temperature
+    API->>BAFU: hydro/latest (if cache > 1 h)
+    API-->>MN: Levels per lake
+    VM->>AL: Temperature per lake (parallel)
+    AL->>API: GET /lake-temperatures (one shared request)
+    API-->>AL: 16 lakes with forecast
+    Note over API,Eawag: Stale cache (> 3 h): answer immediately,<br/>refresh lake by lake in the background
+    API->>Eawag: point/simstrat per lake, 2 s apart
+    VM->>DB: Upsert today's level per lake (once a day per device)
+    VM->>DB: Read 40-day level history
+```
+
+Lakes without Alplakes data fall back to the temperature from the levels endpoint (currently none, as that field is `null`). The temperature of a future departure is taken from the forecast step closest to the departure time. The app shows the attribution "Water temperature data: Alplakes, Eawag (CC BY 4.0)" in Settings.
+
+### 6.4 Station Link from a Partner (Foil Mates)
+
+```mermaid
+sequenceDiagram
+    participant FM as Foil Mates backend
+    participant API as next-wave-api
+    participant User
+    participant iOS as iOS
+    participant Web as nextwaveapp.ch
+    participant App as NextWave app
+
+    FM->>API: GET /v1/stations/nearest?lat&lon (Bearer key)
+    API-->>FM: station + url nextwaveapp.ch/s/{uic}
+    User->>iOS: Tap link in Foil Mates
+    alt App installed (AASA matches /s/*)
+        iOS->>App: onOpenURL(https://nextwaveapp.ch/s/{uic})
+        App->>App: station(withUIC:) and show departures
+    else App not installed
+        iOS->>Web: GET /s/{uic}
+        Web-->>User: Download page with store links
     end
 ```
 
----
+The app also handles `nextwave://station?uic=|name=&date=YYYY-MM-DD`. Widgets use this scheme to open a station on a specific date.
 
-### 6.12 Scenario: Share Wave with Friends
+### 6.5 Nearby Foil Mates Docks
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant DepartureView
-    participant ShareGenerator
-    participant ShareSheet
-    participant WhatsApp
-    participant Messages as Messages (MFMessageComposer)
-    participant Mail
-    
-    User->>DepartureView: Tap share button (only for future departures)
-    DepartureView->>ShareGenerator: Generate share content
-    ShareGenerator->>ShareGenerator: Select random intro message (5 variations)
-    ShareGenerator->>ShareGenerator: Format departure details<br/>• Station name<br/>• Date & Time<br/>• Route & Ship name<br/>• Weather (temp, wind, wetsuit)<br/>• Water level<br/>• App Store link
-    ShareGenerator-->>DepartureView: Share text ready
-    DepartureView->>ShareSheet: Show custom share sheet
-    ShareSheet-->>User: Display options:<br/>WhatsApp | Messages | Mail
-    
-    alt User selects WhatsApp
-        User->>ShareSheet: Tap WhatsApp button
-        ShareSheet->>ShareSheet: Check if WhatsApp installed
-        ShareSheet->>WhatsApp: Open via URL scheme<br/>whatsapp://send?text=...
-        WhatsApp->>WhatsApp: Pre-fill message with text
-        WhatsApp-->>User: Ready to send
-        User->>WhatsApp: Select contacts & send
-    else User selects Messages
-        User->>ShareSheet: Tap Messages button
-        ShareSheet->>Messages: Present MFMessageComposer
-        Messages->>Messages: Pre-fill body with full text<br/>(supports emojis & formatting)
-        Messages-->>User: Native message composer
-        User->>Messages: Select recipients
-        User->>Messages: Send message
-        Messages-->>ShareSheet: Dismiss
-    else User selects Mail
-        User->>ShareSheet: Tap Mail button
-        ShareSheet->>Mail: Open via URL scheme<br/>mailto:?subject=...&body=...
-        Mail->>Mail: Pre-fill subject: "Next Wave 🌊"
-        Mail->>Mail: Pre-fill body with text<br/>(URL encoded, emoji support)
-        Mail-->>User: Mail composer
-        User->>Mail: Add recipients
-        User->>Mail: Send email
-    end
-    
-    ShareSheet->>DepartureView: Dismiss sheet
-    DepartureView-->>User: Return to departure list
-```
+1. When a station is shown, the `FoilMatesDocksCard` view calls `FoilDocksAPI`, which asks the Foil Mates partner API for docks near the station (1 km radius, up to 10 docks, header `X-Api-Key`).
+2. Results are cached for 6 hours per location, and parallel requests are de-duplicated, to stay well below 60 requests/minute.
+3. The station view shows a compact row ("N foil docks nearby · closest X"), which opens a sheet. Each dock links to its Foil Mates page via the `url` field from the API.
+4. Without a key or on an error, a plain "Find nearby docks · Foil Mates" banner is shown instead. It opens the Foil Mates app (`foilmates://`) or the App Store.
 
----
+The row can be switched off in Settings › Display Options.
 
-### 6.13 Scenario: Water Temperature & Level Loading
+### 6.6 Wave Check-in
 
-```mermaid
-sequenceDiagram
-    participant App
-    participant WaterTempAPI
-    participant Cache as Cache (24h)
-    participant VercelAPI as Vercel API
-    participant MeteoNews
-    participant ViewModel
-    
-    App->>WaterTempAPI: preloadData() on startup
-    WaterTempAPI->>Cache: Check cache
-    
-    alt Cache Valid (< 24h)
-        Cache-->>WaterTempAPI: Lake temperatures & levels
-    else Cache Expired
-        WaterTempAPI->>VercelAPI: GET /api/water-temperature
-        VercelAPI->>MeteoNews: Scrape data
-        MeteoNews-->>VercelAPI: HTML with lake data
-        VercelAPI->>VercelAPI: Parse temperatures & levels
-        VercelAPI-->>WaterTempAPI: JSON response
-        WaterTempAPI->>Cache: Store for 24h
-    end
-    
-    WaterTempAPI-->>App: Data ready
-    
-    Note over ViewModel: When displaying station
-    ViewModel->>WaterTempAPI: getTemperature(lakeName)
-    WaterTempAPI-->>ViewModel: Temperature & level
-    ViewModel->>ViewModel: Calculate level difference
-    ViewModel->>ViewModel: Calculate wetsuit recommendation
-```
+1. The app makes sure there is an anonymous Supabase session (`signInAnonymously()`).
+2. A check-in for a departure is upserted into `wave_checkins`, optionally with a display name from `user_profiles`.
+3. `CheckinStore` subscribes to the Realtime channel `wave_checkins_live` and updates the counts per departure live.
+4. pg_cron jobs archive past check-ins into `wave_history` (every 15 minutes) and clean up old rows. Stats and leaderboards come from RPCs (`user_wave_stats`, `wave_leaderboard`, `user_station_counts`, `wave_checkin_counts`).
 
----
+### 6.7 GPX-Verified Session
 
-### 6.14 Scenario: Map Interaction
+1. The user opens a `.gpx` file (for example exported from FoilMotion) with NextWave.
+2. `GPXParser` reads the track, `WaveMatcher` matches ride segments to boat passings, `SessionMetrics` computes distance (integrated from speed, not from position deltas) and other metrics.
+3. The verified session is stored in `verified_sessions` (`source = "foilmotion"`) and counts towards stats and verified badges.
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant MapView
-    participant LocationManager
-    participant LakeStationsViewModel
-    participant StationAnnotations
-    
-    User->>MapView: Open map view
-    MapView->>LakeStationsViewModel: Load all stations
-    LakeStationsViewModel-->>MapView: [Station with coordinates]
-    MapView->>StationAnnotations: Create annotations
-    MapView->>MapView: Cluster nearby stations
-    
-    opt User grants location
-        User->>LocationManager: Enable location
-        LocationManager-->>MapView: Current location
-        MapView->>MapView: Show user location dot
-    end
-    
-    User->>MapView: Tap station annotation
-    MapView->>MapView: Show station details
-    
-    User->>MapView: Tap "View Departures"
-    MapView->>LakeStationsViewModel: selectStation(station)
-    LakeStationsViewModel->>LakeStationsViewModel: Load departures
-    MapView-->>User: Navigate to departure view
-```
+### 6.8 Widget Refresh
 
----
+1. On going to the background (if the data is older than 30 minutes), in the background task `com.nextwave.widget-refresh` (around 17:00) and on favorite changes, `FavoriteStationsManager.loadDepartureDataForWidgets()` loads departures of all favorites for three days.
+2. The result is written to `nextDepartures` in the App Group and the widget timelines are reloaded.
+3. Widgets never access the network themselves.
 
-### 6.15 Scenario: Schedule Period Detection
+Other background tasks: `com.nextwave.midnight` (day change) and `com.nextwave.badge-check` (about every 30 minutes, local badge notifications).
 
-```mermaid
-sequenceDiagram
-    participant App
-    participant SchedulePeriodService
-    participant PeriodsJSON as schedule_periods.json
-    participant ViewModel
-    participant UI
-    
-    App->>SchedulePeriodService: Check on app start
-    SchedulePeriodService->>PeriodsJSON: Load periods for all lakes
-    PeriodsJSON-->>SchedulePeriodService: Period definitions
-    
-    SchedulePeriodService->>SchedulePeriodService: Get current date
-    SchedulePeriodService->>SchedulePeriodService: Find active period
-    SchedulePeriodService->>SchedulePeriodService: Calculate days until next change
-    
-    alt Within 31 days of change
-        SchedulePeriodService->>SchedulePeriodService: Generate countdown message
-        SchedulePeriodService->>SchedulePeriodService: Determine season transition
-        SchedulePeriodService-->>ViewModel: Show countdown message
-        ViewModel->>UI: Display fun transition message
-    else No upcoming change
-        SchedulePeriodService-->>ViewModel: No message
-    end
-```
+### 6.9 Boats Passing a Spot (planned, release 4.3.0)
 
----
-
-### 6.16 Scenario: First Launch Safety Rules
-
-```mermaid
-sequenceDiagram
-    actor User
-    participant App
-    participant UserDefaults
-    participant SafetyModal
-    
-    User->>App: Launch app for first time
-    App->>UserDefaults: Check "hasShownNavigationRules"
-    UserDefaults-->>App: false (first launch)
-    
-    App->>App: Delay 0.5s (view loaded)
-    App->>SafetyModal: Show modal
-    SafetyModal-->>User: Display safety rules<br/>• 50-meter rule<br/>• Priority vessels<br/>• Equipment requirements<br/>• Swiss Pumpfoilers Code
-    
-    User->>SafetyModal: Read & dismiss
-    SafetyModal->>UserDefaults: Set "hasShownNavigationRules" = true
-    SafetyModal->>App: Close modal
-    App-->>User: Show main interface
-    
-    Note over App,UserDefaults: Modal won't show again<br/>but accessible via settings
-```
-
----
-
-### 6.17 Scenario: Error Handling & Graceful Degradation
-
-```mermaid
-sequenceDiagram
-    participant ViewModel
-    participant TransportAPI
-    participant API as transport.opendata.ch
-    participant Cache
-    participant UI
-    
-    ViewModel->>TransportAPI: getStationboard()
-    TransportAPI->>API: HTTP GET
-    
-    alt API Success
-        API-->>TransportAPI: [Journey] data
-        TransportAPI->>Cache: Store in cache
-        TransportAPI-->>ViewModel: [Journey]
-        ViewModel->>UI: Display departures
-    else API Error (Network/Timeout)
-        API-->>TransportAPI: Error
-        TransportAPI->>Cache: Check for cached data
-        
-        alt Cache Available
-            Cache-->>TransportAPI: Cached [Journey]
-            TransportAPI-->>ViewModel: [Journey] (cached)
-            ViewModel->>UI: Display cached departures
-            Note over UI: No error shown to user
-        else No Cache
-            TransportAPI-->>ViewModel: Empty array
-            ViewModel->>UI: Show "no waves" message
-            Note over UI: Friendly message, not error
-        end
-        
-        TransportAPI->>TransportAPI: Log error for debugging
-    end
-```
-
----
-
-### 6.18 Scenario: Parallel Data Loading on App Start
-
-```mermaid
-sequenceDiagram
-    participant App
-    participant WeatherAPI
-    participant WaterTempAPI
-    participant VesselAPI
-    participant FavoritesManager
-    
-    App->>App: App launches
-    
-    par Parallel Preloading
-        App->>WeatherAPI: preloadData()
-        WeatherAPI->>WeatherAPI: Load weather for favorites
-        WeatherAPI-->>App: Ready
-    and
-        App->>WaterTempAPI: preloadData()
-        WaterTempAPI->>WaterTempAPI: Load all 15 lake temperatures<br/>in parallel (TaskGroup)
-        WaterTempAPI-->>App: Ready
-    and
-        App->>VesselAPI: preloadData()
-        VesselAPI->>VesselAPI: Load ship assignments
-        VesselAPI-->>App: Ready
-    and
-        App->>FavoritesManager: loadDepartureDataForWidgets()
-        FavoritesManager->>FavoritesManager: Load departures for widgets
-        FavoritesManager-->>App: Ready
-    end
-    
-    Note over App: All data loaded in parallel<br/>for optimal performance
-    App->>App: Show UI with preloaded data
-```
+Foil Mates docks are often not at a station. For those, `nextwaveapp.ch/p?lat=&lon=&name=` will open a sheet with the next boats passing that point. The data comes from `shipvisualization.nextwaveapp.ch/api/passings`, which computes passings from the day's timetable along the boat routes. The endpoint and the website part are live; the app part is on the branch `feature/spot-passings`. Foil Mates should only switch to `/p` links once 4.3.0 is in the App Store, because 4.2 ignores them.
 
 ---
 
@@ -857,311 +493,203 @@ sequenceDiagram
 
 ```mermaid
 graph TB
-    subgraph Devices["User Devices"]
-        iPhone["iPhone<br/>iOS 16+"]
-        Watch["Apple Watch<br/>watchOS 9+"]
-        iPad["iPad<br/>iOS 16+"]
+    subgraph Apple
+        XC[Xcode Cloud]
+        ASC[App Store Connect / TestFlight]
+        Store[App Store]
     end
-    
-    subgraph Cloud["Internet / Cloud"]
-        subgraph Vercel["Vercel Serverless"]
-            Ships["/api/ships<br/>Node.js + Puppeteer"]
-            WaterTemp["/api/water-temperature<br/>Node.js"]
-        end
-        
-        subgraph Website["nextwaveapp.ch"]
-            PromoAPI["/api/promo-tiles.json<br/>Dynamic Promo Tiles"]
-            Admin["Admin Area<br/>(CMS for Promo Tiles)"]
-        end
-        
-        subgraph External["External APIs"]
-            Transport["transport.opendata.ch"]
-            Weather["OpenWeather"]
-            Sun["Sunrise-Sunset.org"]
-            Meteo["MeteoNews"]
-            OSM["OpenStreetMap"]
-        end
+
+    subgraph Google
+        Play[Google Play]
     end
-    
-    iPhone -->|HTTPS| Vercel
-    iPhone -->|HTTPS| Website
-    iPhone -->|HTTPS| External
-    Watch -->|HTTPS| Vercel
-    Watch -->|HTTPS| External
-    iPad -->|HTTPS| Vercel
-    iPad -->|HTTPS| Website
-    iPad -->|HTTPS| External
-    
-    style Devices fill:#e3f2fd
-    style Vercel fill:#fff3e0
-    style External fill:#f3e5f5
+
+    subgraph "Coolify server"
+        APIc[next-wave-api container<br/>Railpack, Chromium<br/>volume /app/cache]
+        Webc[nextwavewapp container<br/>Railpack]
+        SVc[shipvisualization container]
+        Cron[Coolify cron<br/>POST /ships/refresh]
+    end
+
+    Supa[(Supabase self-hosted<br/>nextwaveapp.db.lakeshorestudios.ch)]
+    Gist[GitHub Gist<br/>release notes]
+    GH[GitHub repos]
+
+    GH -- push main --> XC
+    XC --> ASC --> Store
+    GH -- push main, auto-deploy --> APIc
+    GH -- push main, auto-deploy --> Webc
+    GH -- image build --> SVc
+    Cron --> APIc
+    Webc --> Supa
+    Webc --> Gist
 ```
 
-### 7.2 Deployment
+| Node | Content | Deployment |
+|---|---|---|
+| Xcode Cloud | Builds and archives the iOS app (with widgets and watch app) | On push to `main`; `ci_scripts/ci_post_clone.sh` writes `Config.swift` from `OPENWEATHER_API_KEY` and `FOILMATES_API_KEY` |
+| App Store Connect | TestFlight and App Store releases | Submitted manually |
+| Google Play | Android app | Built and signed locally, uploaded manually |
+| next-wave-api | Next.js 14 on Node 22 with Chromium | Coolify, Railpack, auto-deploy from `main` (a few minutes); persistent volume `/app/cache` for all cache files |
+| nextwavewapp | Next.js 14 website | Coolify, Railpack, auto-deploy from `main` |
+| shipvisualization | Next.js 15 ship map | Container image built by GitHub Actions (GHCR), most likely run on Coolify from the registry (the repo also contains Nixpacks and Docker Compose setups) |
+| Supabase | Postgres with RLS, RPCs, Realtime, pg_cron | Self-hosted; migrations from `supabase/migrations/` applied manually (SQL editor or psql) |
+| GitHub Gist | Public release notes shown on the website | Updated by a local `post-commit` hook (`scripts/update_gist.sh`) whenever `RELEASE_NOTES.md` changes |
+| vesseldata-api.vercel.app | Legacy API | No longer deployed from any repo; still called by the released Android app |
 
-**iOS App**:
-- Distribution via Apple App Store
-- TestFlight for beta testing
-- Xcode Cloud for CI/CD (optional)
+### 7.2 Release Process (iOS)
 
-**Backend APIs**:
-- Vercel for serverless functions
-- Automatic deployment via Git push
-- Edge caching for performance
+1. Feature branch, pull request, merge into `main`.
+2. Bump `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`, write `RELEASE_NOTES.md` and `AppStoreReleaseNotes.txt`. Moving notes out of `[Unreleased]` publishes them on the website at commit time.
+3. Xcode Cloud builds `main`; the build appears in App Store Connect.
+4. Submit for review in App Store Connect.
 
-**Promo Tiles System**:
-- JSON-API hosted on `nextwaveapp.ch/api/promo-tiles.json`
-- Admin area for content management (no app updates needed)
-- Dynamic promotional and informational tiles
-- **User Controls**:
-  - Swipe-to-dismiss individual tiles (left swipe)
-  - Persistent dismissal stored in UserDefaults
-  - New tiles automatically appear
-  - Can be completely disabled in Settings
-- Time-based validity (validFrom/validUntil)
-- Optional images and external links
-- See `PROMO_TILE_API.md` for full documentation
+Order matters when the app depends on server changes: deploy the backend endpoint first, then the website (AASA changes take hours to reach devices through Apple's CDN), then release the app.
 
 ---
 
 ## 8. Cross-Cutting Concepts
 
-### 8.1 Caching Strategy
+### 8.1 Caching
 
-| Data Type | Cache Duration | Storage Location | Invalidation |
-|-----------|----------------|------------------|--------------|
-| **HTTP Responses** | Server-defined | URLCache (50MB Memory / 100MB Disk) | Server Cache-Headers |
-| Departures | In-Memory | ViewModel | On refresh |
-| Ship Names | 24h | UserDefaults | Midnight / Manual |
-| Weather Data | 6h | In-Memory | Time-based |
-| Sun Times | 24h | UserDefaults | Midnight |
-| Water Temperature | 24h | UserDefaults | Midnight |
-| **Promo Tiles** | 1h | In-Memory (Actor) | Time-based / Manual |
-| Map Tiles | Unlimited | Disk Cache | Manual |
+| Data | Where | Lifetime |
+|---|---|---|
+| Departures | In memory per station and date, plus `URLCache` | App session |
+| Ship names | App: in memory (`VesselAPI`) / server: file | App: until 04:00 next day / server: refreshed nightly |
+| Water levels | App: in memory / server: file | App: 24 h, cleared on launch / server: 1 h |
+| Lake temperatures | App: in memory (`AlplakesAPI`) / server: file | App: 1 h / server: 3 h, stale-while-revalidate |
+| Weather | `URLCache` (revalidating), pressure history in memory | Request-based |
+| Sun times | In memory per date | App session |
+| Foil Mates docks | In memory per location | 6 h |
+| Promo tiles | In memory | 1 h |
+| Widget data | App Group UserDefaults (`nextDepartures`) | 3 days of departures, refreshed as in 6.8 |
+| Favorites | `favorites.json` in the App Group, backup in standard UserDefaults | Permanent |
 
-**HTTP Caching**:
-- All API requests use `URLRequest.cachePolicy = .returnCacheDataElseLoad`
-- iOS respects server cache headers (e.g., `Cache-Control`, `ETag`)
-- Significantly improves performance for repeated requests
-- Reduces server load and network traffic
+"Clear All Cache" in Settings resets the in-memory caches.
 
-**Progressive Loading Strategy**:
-- Departures are displayed **immediately** (< 0.1s)
-- Weather data and ship names load in background
-- UI updates automatically when additional data becomes available
-- User sees content instantly without waiting for all data
+### 8.2 Error Handling and Graceful Degradation
 
-**Cache Management**:
-- **Clear All Cache**: Löscht alle Caches auf einmal (Settings > Data Management)
-  - Departures Cache (In-Memory) - Abfahrten pro Station/Datum
-  - Ship Names Cache (In-Memory) - Schiffsnamen pro Route/Datum
-  - Vessel Deployment Cache (In-Memory, Actor) - Schiffseinsatz-Daten (3 Tage)
-  - Weather Pressure History Cache (In-Memory, Actor) - Luftdruck-Trends
-  - Water Temperature Cache (In-Memory, Actor) - Alplakes Daten (3h Gültigkeit)
-  - Water Level Cache (In-Memory, Actor) - MeteoNews Daten (24h Gültigkeit)
-  - Promo Tiles Cache (In-Memory, Actor) - Dynamische Promo-Tiles (1h Gültigkeit)
-  - HTTP Cache (URLCache - 50MB Memory / 100MB Disk) - Alle API-Responses
-- Nützlich für Debugging und zum Erzwingen frischer Daten vom Server
-- **Hinweis**: User Settings und Favoriten bleiben erhalten
-- **Thread-Safety**: APIs mit Caches sind als `actor` implementiert für sichere parallele Zugriffe
+| Failing source | Behavior |
+|---|---|
+| transport.opendata.ch | Error message with retry; no departures |
+| Ship names | Rows without ship name |
+| Weather | Rows without weather |
+| Water levels / temperatures | Card hidden; temperature falls back to the levels endpoint where available |
+| Sun times | No twilight indicators (retries with backoff first) |
+| Foil Mates | Generic Foil Mates banner instead of docks |
+| Supabase | Community features show no counts or stats; errors are logged and ignored |
+| Backend upstream (ZSG, Alplakes, BAFU) | Backend serves its last cache; on HTTP 429 from Alplakes it stops and keeps old data per lake |
 
-### 8.2 Error Handling
+### 8.3 Configuration and Secrets
 
-**Strategy**: Graceful Degradation
-- API errors are logged but not shown to user
-- Fallback to cached data
-- Empty states with helpful messages
+- `Next Wave/Config.swift` (gitignored) holds `openWeatherApiKey` and `foilMatesApiKey`. Locally it is maintained by hand; in Xcode Cloud `ci_post_clone.sh` generates it from environment variables. The script changes to `$CI_PRIMARY_REPOSITORY_PATH` first, because Xcode Cloud runs it from `ci_scripts/`.
+- The Supabase URL and anon key are committed in `API/SupabaseConfig.swift`. The anon key is public by design; access control relies on row-level security.
+- Backend secrets (refresh secret, partner key hashes, cache paths) are environment variables in Coolify. Partner keys are only stored as hashes.
 
-**Example**:
-```swift
-do {
-    let journeys = try await TransportAPI().getStationboard(...)
-} catch {
-    Logger.shared.error("Failed to load departures: \(error)")
-    // Fallback to cached data or empty list
-}
-```
+### 8.4 Privacy
 
-### 8.3 Memory Management
+- No user accounts. Supabase uses anonymous sessions; a display name for leaderboards is optional.
+- The device location is only used on the device to find the nearest station.
+- Partner requests (Foil Mates docks) send station coordinates, not the user's position.
+- No analytics or tracking SDKs.
 
-**Task Lifecycle**:
-- All stored Tasks are cancelled in `deinit`
-- Tasks are set to `nil` after cancellation
-- Initialization tasks are tracked and properly cleaned up
+### 8.5 Respect for Data Providers
 
-**Observer Cleanup**:
-- NotificationCenter observers are removed in `deinit`
-- Timer instances are invalidated in `deinit`
-- LocationManager is stopped in `deinit`
+- Server-side polling with fixed intervals for Alplakes (3 h, lakes fetched one by one) and BAFU (1 h).
+- The backend identifies itself with a descriptive User-Agent (`NextWaveAPI/1.0 (+https://nextwaveapp.ch)`) and an `app` parameter towards existenz.ch.
+- Attribution for Alplakes in the app (Settings footer) and in the API response.
+- Bot protection is respected: when meteonews.ch started blocking automated requests in December 2026, NextWave switched to the official BAFU data instead of working around it.
 
-**Best Practices**:
-```swift
-class ViewModel: ObservableObject {
-    private var task: Task<Void, Never>?
-    
-    init() {
-        NotificationCenter.default.addObserver(...)
-    }
-    
-    deinit {
-        task?.cancel()
-        NotificationCenter.default.removeObserver(self)
-    }
-}
-```
+### 8.6 Deep Linking
 
-### 8.4 Logging
+| Link | Handled by | Result |
+|---|---|---|
+| `https://nextwaveapp.ch/s/{uic}` (also `www.`) | iOS universal link, Android App Link (branch) | Station departures for today |
+| `nextwave://station?uic=…` / `name=…&date=…` | iOS URL scheme | Station on a given date (used by widgets) |
+| `https://nextwaveapp.ch/p?lat&lon&name` | iOS (planned 4.3.0) | Boats passing a spot |
+| `.gpx` file | iOS document type | GPX import |
 
-**Logger Component**:
-- Central logging class for structured logs
-- Log levels: Debug, Info, Warning, Error
-- Output to Xcode console
-- No logs in production (DEBUG flag only)
+The UIC number is the stable key between partners, the website, the API and the apps. All copies of `stations.json` must therefore keep correct UIC numbers.
 
-### 8.5 Privacy
+### 8.7 Logging and Monitoring
 
-**Privacy by Design**:
-- No tracking SDKs
-- No analytics
-- Location data processed locally only
-- No data transmission to third parties (except APIs)
-- All user data in App Groups (local)
+- The apps log with `print` and a small `Logger` helper; there is no remote logging.
+- shipvisualization reports errors to Sentry.
+- The backend and website log to the container output in Coolify. There are no health endpoints or uptime monitoring.
 
-### 8.6 Localization
+### 8.8 Testing
 
-**Current**: English only
-**Planned**: German, French, Italian
+| Component | Tests |
+|---|---|
+| iOS | Swift Testing, about 70 unit tests for models and services (badges, GPX parser, wave matcher, session metrics, water-level parsing, weather interpolation, Foil Mates docks, …); UI tests are used for App Store screenshots |
+| next-wave-api | Jest (ts-jest), 9 test files (scraper, cache, water levels, lake temperatures, partner auth, stations) |
+| shipvisualization | Vitest, 10 test files (passings, positions, routes) |
+| Android | 7 JVM unit tests |
+| Website | none |
 
-### 8.7 Accessibility
+There is no CI that runs tests; GitHub only runs CodeQL and GitGuardian on this repo.
 
-- VoiceOver support
-- Dynamic Type for font sizes
-- High-contrast colors
-- Haptic feedback for important actions
+### 8.9 UI Concepts
 
-### 8.8 UI/UX Design Patterns
-
-**Modern Pill Navigation** (`DateSelectionView`):
-- **Horizontal Scrollable Pills**: 7 days (today + 6 days) displayed as pills
-- **Swipe Gestures**: Swipe left/right to navigate between days
-- **Matched Geometry Effect**: Animated selection indicator moves between pills
-- **Visual Hierarchy**:
-  - Selected day: Accent color with shadow
-  - Today: Accent color border when not selected
-  - Other days: Subtle background color
-- **Haptic Feedback**: Light vibration on day change
-- **Compact Layout**: Day (e.g., "Today", "Mon"), Date (e.g., "7"), Month (e.g., "Jan")
-- **Auto-Scroll**: Automatically scrolls to selected day with center alignment
-
-**Benefits**:
-- Intuitive operation through swipe gestures
-- Clear visual hierarchy
-- Modern, iOS-native aesthetics
-- Space-efficient through horizontal layout
-
-**Dynamic Promo Tiles** (`PromoTileView`):
-- **iOS-Style Swipe-to-Dismiss**: Native iOS swipe gesture with pill-shaped delete button
-  - Red circular button (60x60px) appears on left swipe
-  - Trash icon with white color
-  - Smooth animation (0.2s) for tile dismissal
-  - Tile collapses height immediately on dismiss
-- **Persistent Dismissal**: Dismissed tiles stored in UserDefaults
-- **Settings Control**: 
-  - Toggle to completely disable promo tiles
-  - Button to reset all dismissed tiles
-- **Styling**:
-  - Same background and shadow as favorite station tiles
-  - Blue accent border (2px) for visual distinction
-  - "Promo" chip badge in title row
-  - Optional image (100x100px, left-aligned)
-  - Text content with dynamic height
-  - Optional link button below text
-- **Platform Targeting**: Filters tiles by targetOS (iOS, Android, both)
-- **Time-Based Display**: Respects validFrom/validUntil dates
-- **1-Hour Cache**: Fresh content without app updates
-
-**Benefits**:
-- No app updates needed for promotional content
-- User control over content visibility
-- Native iOS interaction patterns
-- Consistent visual design with app
-- Flexible content management
+- Dark and light theme, selectable in Settings.
+- Flipping the phone 180° in the station view toggles the Albis-class filter (`Utilities/ShakeDetector.swift`).
+- Promo and info tiles from the website, dismissable per tile.
+- Map with OpenSeaMap boat routes.
+- English only.
 
 ---
 
 ## 9. Architecture Decisions
 
-### 9.1 ADR-001: MVVM instead of MVC
+### ADR-001: SwiftUI with MVVM
 
-**Status**: Accepted
+- **Status:** accepted (since the first version)
+- **Decision:** native SwiftUI app with view models as `ObservableObject`s and API clients as actors.
+- **Consequences:** small, native code base shared with widgets and watch. Large view models (`LakeStationsViewModel`) and views (`DepartureRowView`, `iPhoneWidget.swift`) have grown and should be split.
 
-**Context**: SwiftUI favors reactive programming
+### ADR-002: Own Backend on Coolify Instead of Vercel
 
-**Decision**: MVVM with @Published properties and Combine
+- **Status:** accepted (March 2026), legacy code removed from this repo in December 2026
+- **Context:** the ship scraper needs a full headless Chromium and a persistent cache; Vercel functions were limited in runtime, memory and storage.
+- **Decision:** separate repository `next-wave-api`, deployed with Railpack on Coolify, cache files on a persistent volume, nightly refresh via cron.
+- **Consequences:** lower cost and more control; the operator is responsible for the server. The old Vercel deployment keeps running until the Android app has switched.
 
-**Rationale**:
-- Better testability
-- Clear separation of UI and logic
-- SwiftUI-native data binding
+### ADR-003: App Groups for Widgets and Watch
 
-**Consequences**:
-- More boilerplate code
-- Steeper learning curve for new developers
+- **Status:** accepted
+- **Decision:** the app writes favorites and precomputed departures into the App Group `group.com.federi.Next-Wave`; widgets only read.
+- **Consequences:** widgets work without network access and stay within WidgetKit budgets. Data can be up to a few hours old.
 
-### 9.2 ADR-002: Vercel for Backend instead of Own Server
+### ADR-004: Lake Temperatures Only via the Own Backend
 
-**Status**: Accepted
+- **Status:** accepted (November/December 2026)
+- **Context:** the app called Alplakes directly, about 50 requests per launch (two endpoints per lake, preloading, foreground reload). Alplakes answered with HTTP 429 and temperatures went missing.
+- **Decision:** `next-wave-api` fetches one point forecast per lake every 3 hours, sequentially, and serves all lakes in one response with attribution. The app makes one request per hour at most.
+- **Consequences:** no more rate limiting; temperature data is at most a few hours old; the lake mapping lives on the server.
 
-**Context**: Web scraping for ship assignments necessary
+### ADR-005: Water Levels from BAFU via existenz.ch
 
-**Decision**: Vercel Serverless Functions with Puppeteer
+- **Status:** accepted (December 2026)
+- **Context:** meteonews.ch started blocking automated requests on 17 December 2026; the backend kept serving frozen values from its cache.
+- **Decision:** read official BAFU hydrology data via `api.existenz.ch` (one station per lake, hourly). Do not work around bot protection.
+- **Consequences:** reliable official data; the field `temperature` in `/water-temperature` is always `null` and only kept for compatibility. The endpoint name is historical.
 
-**Rationale**:
-- Free for small projects
-- Automatic scaling
-- Simple deployment
-- Integrated caching
+### ADR-006: Self-Hosted Supabase with Anonymous Auth
 
-**Consequences**:
-- Vendor lock-in
-- Cold start latency
-- Limited execution time (10s)
+- **Status:** accepted (June 2026)
+- **Decision:** community features (check-ins, gamification, verified sessions, water-level history, promo tiles) use a self-hosted Supabase. Clients sign in anonymously; row-level security restricts writes to the own rows; aggregations are RPCs; pg_cron archives and cleans up.
+- **Consequences:** no own server code for community features and no accounts. Migrations have to be applied manually; RLS is the only access control.
 
-### 9.3 ADR-003: App Groups for Data Sharing
+### ADR-007: Station Links as Partner Contract
 
-**Status**: Accepted
+- **Status:** accepted (October–December 2026)
+- **Decision:** partners link to `https://nextwaveapp.ch/s/{uic}`. The website serves the universal/app link files and a download page as fallback. A small partner API (`/v1/stations/nearest`) maps a spot to the nearest station link.
+- **Consequences:** a stable, store-independent link format based on official station numbers. Every app release has to keep handling `/s/{uic}`.
 
-**Context**: Widgets and Watch app need access to departure data
+### ADR-008: English Only
 
-**Decision**: Shared UserDefaults via App Groups
-
-**Rationale**:
-- Native iOS solution
-- Simple API
-- No additional dependencies
-
-**Consequences**:
-- Data size limited (few MB)
-- No real-time synchronization
-- Manual serialization required
-
-### 9.4 ADR-004: 24h Cache for External Data
-
-**Status**: Accepted
-
-**Context**: API limits and performance optimization
-
-**Decision**: Aggressive caching strategy with 24h validity
-
-**Rationale**:
-- Reduces API calls by 95%
-- Improves app startup time
-- Enables offline capability
-
-**Consequences**:
-- Data can be up to 24h old
-- More complex cache invalidation
-- Higher storage requirements
+- **Status:** accepted (August 2026)
+- **Decision:** the multi-language version (DE/FR/IT/EN) was reverted; the app ships in English.
+- **Consequences:** less maintenance for texts and screenshots. Localization can be picked up again later.
 
 ---
 
@@ -1170,52 +698,34 @@ class ViewModel: ObservableObject {
 ### 10.1 Quality Tree
 
 ```mermaid
-graph TB
-    Quality["Quality"]
-    
-    Quality --> Performance
-    Quality --> Reliability
-    Quality --> Usability
-    Quality --> Maintainability
-    Quality --> Security
-    
-    Performance --> P1["Water temp loading < 2s<br/>(parallel for all lakes)"]
-    Performance --> P2["Load departures < 1s"]
-    Performance --> P3["Widget update < 500ms"]
-    
-    Reliability --> R1["Availability > 99%"]
-    Reliability --> R2["Fault tolerance<br/>(graceful degradation)"]
-    Reliability --> R3["Data integrity"]
-    
-    Usability --> U1["Intuitive navigation"]
-    Usability --> U2["Clear error messages"]
-    Usability --> U3["Accessibility"]
-    
-    Maintainability --> M1["Modular architecture"]
-    Maintainability --> M2["Code documentation"]
-    Maintainability --> M3["Testability"]
-    
-    Security --> S1["Privacy (no tracking)"]
-    Security --> S2["HTTPS for all APIs"]
-    Security --> S3["Secure data storage"]
-    
-    style Quality fill:#e1f5ff
-    style Performance fill:#fff3e0
-    style Reliability fill:#f3e5f5
-    style Usability fill:#e8f5e9
-    style Maintainability fill:#fce4ec
-    style Security fill:#ffebee
+graph LR
+    Q[Quality] --> R[Reliability]
+    Q --> P[Performance]
+    Q --> M[Maintainability]
+    Q --> D[Data provider etiquette]
+    Q --> Pr[Privacy]
+    R --> R1[Timetable independent of optional sources]
+    R --> R2[Backend serves last cache on upstream failure]
+    P --> P1[Departures within seconds]
+    P --> P2[Widgets without network]
+    M --> M1[One iOS dependency]
+    M --> M2[Auto-deploy, low ops effort]
+    D --> D1[Server-side polling of rate-limited sources]
+    D --> D2[Attribution]
+    Pr --> Pr1[Anonymous sessions]
 ```
 
 ### 10.2 Quality Scenarios
 
-| ID | Scenario | Quality Attribute | Priority |
-|----|----------|-------------------|----------|
-| QS-1 | User opens app → All lake temperatures loaded in < 2s (parallel) | Performance | High |
-| QS-2 | API unreachable → App shows cached data | Reliability | High |
-| QS-3 | User activates VoiceOver → All elements are readable | Accessibility | Medium |
-| QS-4 | Developer adds new lake → < 30min effort | Maintainability | Medium |
-| QS-5 | User flips device → Theme switches immediately | Usability | Low |
+| ID | Scenario | Expected behavior |
+|---|---|---|
+| QS-1 | ZSG changes its website and the scraper finds nothing | Departures still load; rows show no ship names; the backend serves the last cache |
+| QS-2 | Alplakes answers with HTTP 429 | The backend stops the run and keeps the old data per lake; the app still shows temperatures |
+| QS-3 | 1,000 app launches within an hour | Exactly one Alplakes refresh per 3 hours on the server; each app makes at most one temperature request |
+| QS-4 | A user opens a Foil Mates link without the app installed | The website shows a download page instead of an error |
+| QS-5 | Supabase is not reachable | Timetable, weather and water data keep working; community counts are missing |
+| QS-6 | The user opens the app at the lake on a slow mobile connection | Departures appear first; secondary data follows asynchronously |
+| QS-7 | A new release changes the AASA paths | The website is deployed well before the app release, so devices have the new AASA when the app arrives |
 
 ---
 
@@ -1223,147 +733,110 @@ graph TB
 
 ### 11.1 Risks
 
-| ID | Risk | Probability | Impact | Mitigation |
-|----|------|-------------|--------|------------|
-| R-1 | transport.opendata.ch API changes | Medium | High | Monitoring, fallback logic |
-| R-2 | ZSG changes website structure | High | Medium | Flexible scraping, error handling |
-| R-3 | Apple changes WidgetKit API | Low | High | Regular updates, beta testing |
-| R-4 | Vercel free tier limits | Low | Medium | Monitoring, upgrade plan |
-| R-5 | Poor performance with many favorites | Medium | Low | Pagination, lazy loading |
+| Risk | Impact | Mitigation |
+|---|---|---|
+| ZSG website changes (scraper selectors) | No ship names | Cache keeps the last data; scraper tests; ship names are optional |
+| Single Coolify server | Backend, website, ship map down at the same time | Apps degrade gracefully; timetable comes from transport.opendata.ch |
+| No monitoring or health endpoints | Outages or stale data go unnoticed (as with meteonews in December 2026) | Add health routes that report cache age, plus uptime checks |
+| Upstream rate limits (transport.opendata.ch, Foil Mates) | Missing data | Caching, de-duplication, server-side aggregation |
+| Water levels are written by clients | `lake_water_levels` contains crowd-written values without server-side validation | Move the daily level snapshot to the backend or a pg_cron job |
+| Legacy Vercel API | Old Android version depends on it; its water-level endpoint returns no data anymore | Release Android with the new API, then switch off Vercel |
+| Android App Links | `assetlinks.json` is empty until `ANDROID_APP_SHA256` is set | Set the variable when releasing the Android deep-link version |
 
 ### 11.2 Technical Debt
 
-| ID | Description | Priority | Effort |
-|----|-------------|----------|--------|
-| TD-1 | Missing unit tests for ViewModels | High | 2 weeks |
-| TD-2 | No localization (English only) | Medium | 1 week |
-| TD-3 | Hardcoded ship ratings | Low | 2 days |
-| TD-4 | No CI/CD pipeline | Medium | 3 days |
-| TD-5 | Outdated dependencies | Low | 1 day |
+| Item | Description |
+|---|---|
+| Duplicated station data | `stations.json` exists in the app, the watch app, the unused `Shared/` folder, the API (`data/stations.json`) and the Android app. UIC corrections have to be made everywhere. |
+| Duplicated code across targets | `SharedDataManager`, `FavoriteStation`, `TransportAPI` and `Logger` exist in several targets. |
+| Large files | `iPhoneWidget.swift` (~1,650 lines), `DepartureRowView.swift` (~1,000), `SettingsView.swift`, `LakeStationsViewModel.swift` |
+| Naming leftovers | `MeteoNewsAPI` loads BAFU levels; `/water-temperature` returns levels; `WaterTemperatureAPI.swift` contains an unused `WaterLevelAPI` |
+| Swift 5 language mode | No strict concurrency checks yet |
+| Test gaps | No tests for view models, API clients or deep links; no CI running tests |
+| Unused configuration | App Group `group.com.federi.Next-Wave.widgets`, URL `nextwave://refresh-data`, outdated `Config.example.swift` |
+| `NSAllowsArbitraryLoads` | ATS exception in `Info.plist` that is probably no longer needed |
+| Logging | About 200 `print` calls, no log levels |
+| Supabase migrations | Applied manually; the Realtime publication for `wave_checkins` is not part of the migrations |
+| Documentation | `README.md` and `API_DOCUMENTATION.md` still contain outdated descriptions in places |
+| Android | Behind iOS (no widgets, notifications, map), no CI, old Kotlin toolchain |
 
 ---
 
 ## 12. Glossary
 
 | Term | Definition |
-|------|------------|
-| Wakethieving | Sport of surfing on waves created by boats |
-| Foiling | Surfing on a hydrofoil board |
-| ZSG | Zürichsee-Schifffahrtsgesellschaft (Lake Zurich Shipping Company) |
-| Albis-Class | Large ships that create particularly good waves |
-| UIC-Ref | Unique station identifier in Swiss transport system |
-| Stationboard | Schedule board showing departures |
-| Wave Rating | Quality rating of waves (1-3 waves) |
-| Session | Surf session with multiple waves |
-| Nearest Station | Closest ferry station based on GPS |
-| Widget Timeline | Schedule for widget updates |
-| App Groups | iOS mechanism for data sharing between apps |
-| Serverless Function | Cloud function without own server (Vercel) |
-| Puppeteer | Headless browser for web scraping |
-| Graceful Degradation | Fault-tolerant behavior with reduced functionality |
+|---|---|
+| Wakethieving | Riding the wake of a boat (here: passenger boats) with a surfboard or foil |
+| Pumpfoiling | Riding a hydrofoil board by pumping, often starting from a dock |
+| Dock (Foil Mates) | A spot where pumpfoilers start, listed in the Foil Mates app |
+| ZSG | Zürichsee-Schifffahrtsgesellschaft, operator of the Lake Zurich boats |
+| Albis class | Large Lake Zurich boats that produce particularly good waves |
+| UIC | Official station number in the Swiss public transport network (e.g. 8503660); key for station links |
+| Stationboard | List of departures or arrivals at a station (transport.opendata.ch) |
+| Course number | Number of a boat run, used to look up the ship |
+| Alplakes | Eawag platform with lake simulations (Simstrat) and forecasts |
+| BAFU | Swiss Federal Office for the Environment, source of the hydrology data |
+| AASA | apple-app-site-association, the file that connects a domain to an iOS app for universal links |
+| App Links | Android counterpart to universal links (`assetlinks.json`) |
+| App Group | Shared container for data between the app, widgets and watch |
+| RLS | Row-level security in Postgres/Supabase |
+| Check-in | A rider's announcement that they will ride a specific departure |
+| Verified session | A ride proven by a GPX track and matched to boat passings |
+| Coolify | Self-hosted platform for deploying containers |
+| Railpack | Build system used by Coolify to build containers without a Dockerfile |
+| Stale-while-revalidate | Serve cached data immediately and refresh it in the background |
 
 ---
 
 ## Appendix
 
-### A.1 Frameworks and Libraries Used
+### A.1 Repositories
 
-**iOS/Swift**:
-- SwiftUI (UI Framework)
-- Combine (Reactive Programming)
-- CoreLocation (GPS)
-- CoreMotion (Device Motion)
-- MapKit (Maps)
-- WidgetKit (Widgets)
-- WatchConnectivity (Watch Sync)
-- UserNotifications (Notifications)
+| Repository | Visibility | Content |
+|---|---|---|
+| `pfederi/Next-Wave` | public | iOS app, widgets, watch app, Supabase migrations, scripts, this document |
+| `pfederi/next-wave-api` | private | Backend `api.nextwaveapp.ch` |
+| `pfederi/nextwavewapp` | private | Website `nextwaveapp.ch` |
+| `pfederi/shipvisualization` | public | Ship map `shipvisualization.nextwaveapp.ch` |
+| `pfederi/NextWaveAndroid` | public | Android app |
 
-**Backend (Node.js)**:
-- @vercel/node (Serverless Runtime)
-- puppeteer-core (Web Scraping)
-- @sparticuz/chromium (Headless Browser)
-- cheerio (HTML Parsing)
-- axios (HTTP Client)
-
-### A.2 External APIs
-
-| API | Purpose | Documentation |
-|-----|---------|---------------|
-| transport.opendata.ch | Schedule data | https://transport.opendata.ch |
-| OpenWeather | Weather data | https://openweathermap.org/api |
-| Sunrise-Sunset.org | Sun times | https://sunrise-sunset.org/api |
-| MeteoNews | Water temperature | https://meteonews.ch |
-| OpenStreetMap | Map data | https://www.openstreetmap.org |
-
-### A.3 Project Structure
+### A.2 Project Structure (this repository)
 
 ```
-Next Wave/
-├── Next Wave/                    # iOS App
-│   ├── API/                      # API Layer
-│   ├── Models/                   # Data Models
-│   ├── ViewModels/               # Business Logic
-│   ├── Views/                    # SwiftUI Views
-│   ├── Utilities/                # Helper Classes
-│   └── Data/                     # Static Data (JSON)
-├── Next Wave Watch Watch App/    # watchOS App
-├── NextWaveWidget/               # iOS Widgets
-├── NextWaveWatchWidgetExtension/ # watchOS Widgets
-├── api/                          # Vercel Serverless Functions
-│   ├── ships.ts                  # Ship Assignments
-│   └── water-temperature.ts      # Water Temperature
-├── scripts/                      # Python Scripts
-└── Shared/                       # Shared Data
+Next Wave/                      iOS app
+  API/                          clients per external source
+  Data/                         stations.json, schedule_periods.json
+  Models/  Services/  Utilities/
+  Shared/                       SharedDataManager (App Group)
+  ViewModels/  Views/
+NextWaveWidget/                 iPhone widgets
+Next Wave Watch Watch App/      watch app
+NextWaveWatchWidgetExtension/   watch complications
+Next WaveTests/                 unit tests (Swift Testing)
+Next WaveUITests/               UI tests, screenshots
+ci_scripts/                     Xcode Cloud scripts
+supabase/migrations/            SQL migrations (applied manually)
+scripts/                        Gist upload, screenshots, water-level backfill, consistency checks
+docs/                           App Store texts, feature specs and plans
 ```
 
-### A.4 Deployment Process
+### A.3 Supabase Schema (from `supabase/migrations/`)
 
-**iOS App**:
-1. Code changes in feature branch
-2. Pull request + code review
-3. Merge to `develop`
-4. Testing on TestFlight
-5. Generate App Store screenshots with Fastlane: `fastlane screenshots`
-6. Release to `main` branch
-7. App Store submission
+| Migration | Content |
+|---|---|
+| `20260616_wave_checkins` | `wave_checkins`, RLS, `wave_checkin_counts`, cleanup job |
+| `20260617_wave_gamification` | `wave_history`, `user_profiles`, archive job, `user_wave_stats`, `wave_leaderboard` |
+| `20260618_*` | Leaderboard self row, `user_station_counts`, `verified_sessions`, `user_verified_stats` |
+| `20260625_count_verified_as_waves` | Verified sessions count as waves |
+| `20260831_lake_water_levels` | `lake_water_levels`, cleanup after 60 days |
+| `20261216_db_hardening` | RLS with `(select auth.uid())`, policies for authenticated users only, revoked public grants, index |
 
-**Backend APIs**:
-1. Code changes in Git
-2. Push to GitHub
-3. Automatic deployment via Vercel
-4. Edge caching enabled
+### A.4 Scripts
 
-### A.5 Automated Screenshot Generation
-
-**Fastlane Snapshot**:
-- Automated screenshot generation for App Store
-- Supports multiple device sizes (iPhone 17 Pro Max, iPhone 17 Pro, iPhone 16e, iPad Pro 13-inch M4)
-- Status bar customization (9:41 AM, full battery)
-- Optional device frames with Frameit
-
-**Configuration**:
-- `fastlane/Snapfile`: Device and language configuration
-- `fastlane/Fastfile`: Automation lanes
-- `Next WaveUITests/Next_WaveUITestsLaunchTests.swift`: Screenshot capture logic
-
-**Commands**:
-```bash
-fastlane screenshots              # Generate screenshots
-fastlane add_frames               # Add device frames
-fastlane generate_all_screenshots # Both combined
-```
-
-### A.6 Contact and Resources
-
-- **GitHub**: https://github.com/pfederi/Next-Wave
-- **App Store**: https://apps.apple.com/ch/app/next-wave/id6739363035
-- **Community**: https://pumpfoiling.community
-- **Maintainer**: @pfederi (Patrick Federi)
-
----
-
-**Document Version**: 1.0  
-**Last Updated**: November 2025  
-**Author**: Patrick Federi  
-**Status**: Living Document
-
+| Script | Purpose |
+|---|---|
+| `scripts/update_gist.sh` | Publishes `RELEASE_NOTES.md` (without `[Unreleased]`) to the website Gist |
+| `scripts/capture_screenshots.sh`, `frame_screenshots.sh` | App Store screenshots (see `README_SCREENSHOTS.md`) |
+| `scripts/check_stations_consistency.py` | Checks the copies of `stations.json` |
+| `scripts/seed_water_levels.py`, `backfill_water_levels.py`, `fill_water_level_gaps.py` | Fill the water-level history |
+| `scripts/debug_widget.sh` | Widget debugging |

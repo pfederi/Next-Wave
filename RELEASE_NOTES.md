@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Improvements
+- **Weather**: now loads through the NextWave server, which caches the forecast per station
+- **Sun times**: twilight phases are calculated on the device, so they also work offline
+
 ## Version 4.3.0 (December 27, 2026)
 
 ### New

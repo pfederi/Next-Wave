@@ -107,13 +107,13 @@ For complete feature details and technical specifications, see the [Arc42 Docume
    ```bash
    cp "Next Wave/Config.example.swift" "Next Wave/Config.swift"
    ```
-4. Add your API keys to `Config.swift`:
+4. Rename `ExampleConfig` to `Config` and add the Foil Mates partner key if you have one (leave it empty otherwise):
    ```swift
    struct Config {
-       static let openWeatherApiKey = "YOUR_API_KEY_HERE"
+       static let foilMatesApiKey = ""
    }
    ```
-   Get your free API key from [OpenWeather](https://openweathermap.org/api)
+   Weather needs no key in the app: it comes from `api.nextwaveapp.ch/weather`.
 5. Build and run the project
 
 **Note**: `Config.swift` is ignored by Git to protect API keys.
@@ -154,9 +154,10 @@ Next Wave aggregates data from various public sources:
 
 - **Ferry Schedules**: [transport.opendata.ch](https://transport.opendata.ch) - Swiss public transport API
 - **Ship Assignments**: [ZSG (Zürichsee-Schifffahrtsgesellschaft)](https://einsatzderschiffe.zsg.ch) - Lake Zurich ship deployment data
-- **Water Temperature & Levels**: [MeteoNews](https://meteonews.ch) - Swiss lake water data
-- **Weather Data**: [OpenWeather](https://openweathermap.org) - Weather forecasts and conditions
-- **Sun Times**: [Sunrise-Sunset.org](https://sunrise-sunset.org) - Sunrise, sunset, and twilight data
+- **Water Temperature**: [Alplakes](https://www.alplakes.eawag.ch) (Eawag, CC BY 4.0) - Simulated lake surface temperatures and forecasts
+- **Water Levels**: [BAFU Hydrology](https://www.hydrodaten.admin.ch) via [api.existenz.ch](https://api.existenz.ch) - Swiss lake levels
+- **Weather Data**: [OpenWeather](https://openweathermap.org) - Weather forecasts and conditions (through the NextWave server)
+- **Sun Times**: calculated on the device (sunrise equation)
 - **Maps**: [OpenStreetMap](https://www.openstreetmap.org) contributors - Map tiles and geographic data
 - **Verified Rides**: [Foilmotion](https://foilmotion.webchoice.ch) - GPX session recordings imported by the user (referenced with permission)
 

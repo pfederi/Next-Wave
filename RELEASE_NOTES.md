@@ -14,7 +14,6 @@
 ### Improvements
 - **Weather**: now loads through the NextWave server, which caches the forecast per station
 - **Sun times**: twilight phases are calculated on the device, so they also work offline
-- **Foil Mates docks**: now load through the NextWave server, which caches the docks per station
 
 ## Version 4.2.0 (December 24, 2026)
 

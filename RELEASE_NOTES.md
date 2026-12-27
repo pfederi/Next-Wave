@@ -2,13 +2,6 @@
 
 ## [Unreleased]
 
-<!-- Already in 4.3.0, announce once Foil Mates links its spots with /p -->
-### New
-- **Boats passing a spot**: links like `nextwaveapp.ch/p?lat=…&lon=…` (e.g. from Foil Mates) show the next boats passing that exact place, with time, direction and whether they stop, including boats without a stop nearby
-  - Sheet "Boats passing <spot>" with the next pass-bys; past boats are dimmed, tomorrow's are marked "Tomorrow"
-  - Button to open the departures of the nearest boat station (within 5 km)
-  - Also opens over another open sheet, swaps to a new spot when a second link arrives, and offers "Try again" when the pass-bys can't be loaded
-
 ## Version 4.3.0 (December 27, 2026)
 
 ### Improvements

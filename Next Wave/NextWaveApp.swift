@@ -168,6 +168,8 @@ struct NextWaveApp: App {
     @StateObject private var viewModel: ScheduleViewModel
     @StateObject private var lakeStationsViewModel = LakeStationsViewModel()
     @StateObject private var importCoordinator = GPXImportCoordinator.shared
+    @State private var spotLink: SpotLink?
+    @State private var spotReloadToken = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var systemColorScheme
     
@@ -266,6 +268,18 @@ struct NextWaveApp: App {
                 .sheet(item: $importCoordinator.summary) { summary in
                     GPXImportSummaryView(summary: summary) { importCoordinator.summary = nil }
                 }
+                .sheet(item: $spotLink) { spot in
+                    SpotPassingsSheet(spot: spot,
+                                      lakes: lakeStationsViewModel.lakes,
+                                      reloadToken: $spotReloadToken) { station, date in
+                        lakeStationsViewModel.selectedDate = date
+                        viewModel.selectedDate = date
+                        lakeStationsViewModel.selectStation(station)
+                        spotLink = nil
+                    }
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+                }
         }
     }
     
@@ -298,56 +312,49 @@ struct NextWaveApp: App {
     private func handleDeepLink(_ url: URL) {
         print("🔗 Deep link received: \(url)")
         
-        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        func queryValue(_ name: String) -> String? {
-            components?.queryItems?.first(where: { $0.name == name })?.value
+        switch DeepLink.parse(url) {
+        case .station(let uic, let name, let date):
+            openStation(uic: uic, name: name, date: date)
+        case .spot(let spot):
+            Task { @MainActor in
+                // The sheet needs the stations to name and open the nearest one
+                if lakeStationsViewModel.lakes.isEmpty { await lakeStationsViewModel.loadLakes() }
+                present(spot)
+            }
+        case nil:
+            print("🔗 Unsupported deep link: \(url)")
         }
-        
-        var stationUIC: String? = nil
-        var stationName: String? = nil
-        var targetDate: Date? = nil
-        
-        switch url.scheme?.lowercased() {
-        case "https", "http":
-            // Universal link: https://nextwaveapp.ch/s/{uic} (trailing slash / query ignored)
-            let host = url.host?.lowercased()
-            let path = url.pathComponents.filter { $0 != "/" }
-            guard host == "nextwaveapp.ch" || host == "www.nextwaveapp.ch",
-                  path.count == 2, path[0] == "s" else {
-                print("🔗 Unsupported universal link: \(url)")
-                return
+    }
+    
+    /// With a spot sheet already up, `sheet(item:)` swaps it for another spot by itself;
+    /// the same spot is loaded again. The root sheet can't show while something else is up
+    /// (docks, navigation rules), so that is dismissed first.
+    @MainActor
+    private func present(_ spot: SpotLink) {
+        if let shown = spotLink {
+            if shown.id == spot.id {
+                spotReloadToken += 1
+            } else {
+                spotLink = spot
             }
-            stationUIC = path[1]
-        case "nextwave":
-            guard url.host == "station" else {
-                print("🔗 Unknown deep link host: \(url.host ?? "nil")")
-                return
-            }
-            // nextwave://station?uic=<uic> or ?name=<name>; uic wins if both are given
-            stationUIC = queryValue("uic")
-            stationName = queryValue("name")
-            
-            // Parse optional date parameter (ISO format: YYYY-MM-DD)
-            if let dateString = queryValue("date") {
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM-dd"
-                targetDate = formatter.date(from: dateString)
-                print("🔗 Deep link date parameter: \(dateString) -> \(targetDate?.description ?? "invalid")")
-            }
-        default:
-            print("🔗 Invalid scheme: \(url.scheme ?? "nil")")
             return
         }
-        
-        guard stationUIC != nil || stationName != nil else {
-            print("🔗 No station uic or name in deep link")
+        let root = UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+            .first
+        guard let root, root.presentedViewController != nil else {
+            spotLink = spot
             return
         }
-        
+        root.dismiss(animated: true) {
+            spotLink = spot
+        }
+    }
+    
+    /// Selects the station with the given uic (which wins) or name.
+    private func openStation(uic stationUIC: String?, name stationName: String?, date: Date?) {
         // Shared station links (by uic) always open today's departures
-        if stationUIC != nil && targetDate == nil {
-            targetDate = Date()
-        }
+        let targetDate = date ?? (stationUIC != nil ? Date() : nil)
         
         print("🔗 Opening station: \(stationUIC ?? stationName ?? "")" + (targetDate != nil ? " on \(targetDate!)" : ""))
         

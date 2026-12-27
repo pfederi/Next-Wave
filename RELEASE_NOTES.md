@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### New
+- **Boats passing a spot**: links like `nextwaveapp.ch/p?lat=…&lon=…` (e.g. from Foil Mates) show the next boats passing that exact place, with time, direction and whether they stop, including boats without a stop nearby
+
 ## Version 4.2.0 (December 24, 2026)
 
 ### New

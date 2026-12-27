@@ -2,6 +2,6 @@ What's New in Version 4.3.0:
 
 Improvements
 • Sunrise, sunset and twilight are calculated on your phone, so they also work offline
-• Weather and Foil Mates docks load through the NextWave server, so they stay available when many riders check at once
+• Weather loads through the NextWave server, so it stays available when many riders check at once
 
 Thank you for using NextWave! We're continuously working to improve your wakethieving experience.

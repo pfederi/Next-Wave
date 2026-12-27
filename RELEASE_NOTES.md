@@ -2,11 +2,6 @@
 
 ## [Unreleased]
 
-### Improvements
-- **Weather**: now loads through the NextWave server, which caches the forecast per station
-- **Sun times**: twilight phases are calculated on the device, so they also work offline
-- **Foil Mates docks**: now load through the NextWave server, which caches the docks per station
-
 ## Version 4.3.0 (December 27, 2026)
 
 ### New
@@ -14,6 +9,11 @@
   - Sheet "Boats passing <spot>" with the next pass-bys; past boats are dimmed, tomorrow's are marked "Tomorrow"
   - Button to open the departures of the nearest boat station (within 5 km)
   - Also opens over another open sheet, swaps to a new spot when a second link arrives, and offers "Try again" when the pass-bys can't be loaded
+
+### Improvements
+- **Weather**: now loads through the NextWave server, which caches the forecast per station
+- **Sun times**: twilight phases are calculated on the device, so they also work offline
+- **Foil Mates docks**: now load through the NextWave server, which caches the docks per station
 
 ## Version 4.2.0 (December 24, 2026)
 

@@ -42,7 +42,7 @@ Core functions:
 | Riders (wakethievers, pumpfoilers) | Correct departures, quick overview, useful conditions, community features |
 | Developer / operator (Lakeshore Studios) | Low operating cost and effort, simple releases, few moving parts |
 | Foil Mates (partner app) | Stable links into NextWave, a partner API to find the nearest station for a spot |
-| Data providers (opendata.ch, ZSG, Eawag/Alplakes, BAFU via existenz.ch, OpenWeather, sunrise-sunset.org) | Moderate request volume, attribution where the license requires it |
+| Data providers (opendata.ch, ZSG, Eawag/Alplakes, BAFU via existenz.ch, OpenWeather) | Moderate request volume, attribution where the license requires it |
 | Apple / Google | Compliance with App Store / Play Store guidelines |
 | Pumpfoiling community (pumpfoiling.community) | Safety rules and code of conduct are visible in the app |
 
@@ -106,7 +106,6 @@ graph TB
     Alplakes[Alplakes / Eawag]
     BAFU[BAFU hydrology via api.existenz.ch]
     OWM[OpenWeather]
-    Sun[sunrise-sunset.org]
     FMAPI[Foil Mates partner API]
 
     Rider --> iOS
@@ -119,14 +118,13 @@ graph TB
     iOS --> OpenData
     Watch --> OpenData
     iOS --> API
-    iOS --> OWM
-    iOS --> Sun
     iOS --> FMAPI
     iOS --> DB
     iOS --> Web
     API --> ZSG
     API --> Alplakes
     API --> BAFU
+    API --> OWM
     ShipViz --> OpenData
     ShipViz --> API
     Web --> DB
@@ -140,7 +138,6 @@ graph TB
 | Alplakes (Eawag) | Simulated surface temperature and 2-day forecast per lake | Attribution in the app |
 | BAFU hydrology (via `api.existenz.ch`) | Current lake levels | – |
 | OpenWeather | Weather forecast per station | – |
-| sunrise-sunset.org | Sunrise, sunset and twilight times | – |
 | Foil Mates | Nearby pumpfoil docks (partner API) | Nearest-station lookup (partner API), station links |
 | Supabase (self-hosted) | Check-in counts, stats, leaderboards, water-level history, promo tiles | Check-ins, profiles, verified sessions, daily water levels |
 
@@ -152,14 +149,14 @@ graph TB
 | `api.nextwaveapp.ch/ships` | HTTPS, JSON | iOS app, shipvisualization | Ship per course, 7 days, Lake Zurich |
 | `api.nextwaveapp.ch/water-temperature` | HTTPS, JSON | iOS app | Lake levels (name kept for compatibility; `temperature` is always `null`) |
 | `api.nextwaveapp.ch/lake-temperatures` | HTTPS, JSON | iOS app | 16 lakes, current temperature, 2-day forecast, attribution |
+| `api.nextwaveapp.ch/weather` | HTTPS, JSON | iOS app | OpenWeather forecast (unchanged format) for the nearest station; the key stays on the server |
 | `api.nextwaveapp.ch/v1/stations/nearest` | HTTPS, JSON, Bearer key | Partners (Foil Mates) | Nearest station within 2 km and its app link |
 | `nextwaveapp.ch/s/{uic}` | Universal Link / App Link | Partners, shared links | Opens the station in the app, otherwise a download page |
 | `nextwaveapp.ch/.well-known/apple-app-site-association` | JSON | iOS | Paths `/s/*` and `/p` |
 | `nextwaveapp.ch/.well-known/assetlinks.json` | JSON | Android | Built from `ANDROID_APP_SHA256` |
 | `www.nextwaveapp.ch/api/promo-tiles.json` | HTTPS, JSON | iOS app, Android app | Promo/info tiles from Supabase |
 | `foilmates.com/api/partner/docks/nearby` | HTTPS, JSON, `X-Api-Key` | iOS app | Up to 10 docks, sorted by distance |
-| `api.openweathermap.org/data/2.5/forecast` | HTTPS, JSON | iOS app | API key in `Config.swift` |
-| `api.sunrise-sunset.org/json` | HTTPS, JSON | iOS app | Fixed Swiss coordinates |
+| `api.openweathermap.org/data/2.5/forecast` | HTTPS, JSON | next-wave-api | API key in Coolify (`OPENWEATHER_API_KEY`) |
 | Supabase (`nextwaveapp.db.lakeshorestudios.ch`) | PostgREST, RPC, Realtime (WebSocket) | iOS app, Android app, website | Anonymous auth, row-level security |
 | OSM / OpenSeaMap tiles | HTTPS, PNG | iOS map | Base map and boat routes |
 | `shipvisualization.nextwaveapp.ch/api/passings` | HTTPS, JSON | iOS app (planned, release 4.3.0) | Boats passing an arbitrary point (`/p` links) |
@@ -337,6 +334,7 @@ graph TB
 | `POST /ships/refresh` | Puppeteer + cheerio | `einsatzderschiffe.zsg.ch`, 7 days | Triggered daily by a Coolify cron job; protected by a secret |
 | `GET /water-temperature` | water levels | `api.existenz.ch/apiv1/hydro/latest` (BAFU), one station per lake | File cache, 1 h, falls back to the last cache |
 | `GET /lake-temperatures` | `lib/lake-temperatures.ts` | `alplakes-api.eawag.ch` (Simstrat), one request per lake, 2 s apart | File cache, 3 h, stale-while-revalidate, stops on HTTP 429 |
+| `GET /weather` | `lib/weather.ts`, stations | `api.openweathermap.org/data/2.5/forecast` for the nearest station (2 km), key on the server | In memory, 30 min per station, last forecast (up to 6 h) on errors |
 | `GET /v1/stations/nearest` | `lib/partner-auth.ts`, stations | Bundled `data/stations.json` | `Cache-Control: private, max-age=86400` |
 
 Partner keys have the form `nw_<partner>_<random>`. Only their SHA-256 hashes are stored (environment variable `PARTNER_API_KEYS`). Keys are created with `npm run create-api-key -- <partner>`. The partner documentation is in `docs/partner-api.md`.
@@ -557,8 +555,8 @@ Order matters when the app depends on server changes: deploy the backend endpoin
 | Ship names | App: in memory (`VesselAPI`) / server: file | App: until 04:00 next day / server: refreshed nightly |
 | Water levels | App: in memory / server: file | App: 24 h, cleared on launch / server: 1 h |
 | Lake temperatures | App: in memory (`AlplakesAPI`) / server: file | App: 1 h / server: 3 h, stale-while-revalidate |
-| Weather | `URLCache` (revalidating), pressure history in memory | Request-based |
-| Sun times | In memory per date | App session |
+| Weather | App: `URLCache` (revalidating), pressure history in memory / server: in memory per station | App: request-based / server: 30 min |
+| Sun times | Computed on the device (`SolarCalculator`) | – |
 | Foil Mates docks | In memory per location | 6 h |
 | Promo tiles | In memory | 1 h |
 | Widget data | App Group UserDefaults (`nextDepartures`) | 3 days of departures, refreshed as in 6.8 |
@@ -574,14 +572,13 @@ Order matters when the app depends on server changes: deploy the backend endpoin
 | Ship names | Rows without ship name |
 | Weather | Rows without weather |
 | Water levels / temperatures | Card hidden; temperature falls back to the levels endpoint where available |
-| Sun times | No twilight indicators (retries with backoff first) |
 | Foil Mates | Generic Foil Mates banner instead of docks |
 | Supabase | Community features show no counts or stats; errors are logged and ignored |
 | Backend upstream (ZSG, Alplakes, BAFU) | Backend serves its last cache; on HTTP 429 from Alplakes it stops and keeps old data per lake |
 
 ### 8.3 Configuration and Secrets
 
-- `Next Wave/Config.swift` (gitignored) holds `openWeatherApiKey` and `foilMatesApiKey`. Locally it is maintained by hand; in Xcode Cloud `ci_post_clone.sh` generates it from environment variables. The script changes to `$CI_PRIMARY_REPOSITORY_PATH` first, because Xcode Cloud runs it from `ci_scripts/`.
+- `Next Wave/Config.swift` (gitignored) holds `foilMatesApiKey`. Weather needs no key in the app since it comes through `api.nextwaveapp.ch/weather`. Locally it is maintained by hand; in Xcode Cloud `ci_post_clone.sh` generates it from environment variables. The script changes to `$CI_PRIMARY_REPOSITORY_PATH` first, because Xcode Cloud runs it from `ci_scripts/`.
 - The Supabase URL and anon key are committed in `API/SupabaseConfig.swift`. The anon key is public by design; access control relies on row-level security.
 - Backend secrets (refresh secret, partner key hashes, cache paths) are environment variables in Coolify. Partner keys are only stored as hashes.
 

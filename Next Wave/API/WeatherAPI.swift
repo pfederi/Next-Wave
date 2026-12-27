@@ -4,11 +4,18 @@ import CoreLocation
 actor WeatherAPI {
     static let shared = WeatherAPI()
     
-    // OpenWeather API URLs
-    private let baseURL = "https://api.openweathermap.org/data/2.5"
-    
-    // API key from Config.swift (managed by ci_post_clone.sh in Xcode Cloud)
-    private let apiKey = Config.openWeatherApiKey
+    // OpenWeather forecast through next-wave-api: the server holds the API key and
+    // caches the forecast per station (same response format as OpenWeather /forecast)
+    private static let forecastEndpoint = "https://api.nextwaveapp.ch/weather"
+
+    static func forecastURL(for location: CLLocationCoordinate2D) -> URL? {
+        var components = URLComponents(string: forecastEndpoint)
+        components?.queryItems = [
+            URLQueryItem(name: "lat", value: String(location.latitude)),
+            URLQueryItem(name: "lon", value: String(location.longitude))
+        ]
+        return components?.url
+    }
     
     // Speichert historische Luftdruckwerte für jede Station
     private var pressureHistory: [String: [(timestamp: Date, pressure: Int)]] = [:]
@@ -233,15 +240,7 @@ actor WeatherAPI {
     
     // Ruft aktuelle Wetterdaten und Vorhersagen ab
     func getWeatherData(for location: CLLocationCoordinate2D, stationId: String = "default") async throws -> (current: WeatherInfo, tomorrow: WeatherInfo?) {
-        var components = URLComponents(string: "\(baseURL)/forecast")
-        components?.queryItems = [
-            URLQueryItem(name: "lat", value: String(location.latitude)),
-            URLQueryItem(name: "lon", value: String(location.longitude)),
-            URLQueryItem(name: "appid", value: apiKey),
-            URLQueryItem(name: "units", value: "metric")
-        ]
-        
-        guard let url = components?.url else {
+        guard let url = Self.forecastURL(for: location) else {
             throw URLError(.badURL)
         }
         
@@ -392,15 +391,7 @@ actor WeatherAPI {
     
     // Neue Methode für Wetterdaten zu einem bestimmten Zeitpunkt
     func getWeatherForTime(location: CLLocationCoordinate2D, time: Date) async throws -> WeatherInfo {
-        var components = URLComponents(string: "\(baseURL)/forecast")
-        components?.queryItems = [
-            URLQueryItem(name: "lat", value: String(location.latitude)),
-            URLQueryItem(name: "lon", value: String(location.longitude)),
-            URLQueryItem(name: "appid", value: apiKey),
-            URLQueryItem(name: "units", value: "metric")
-        ]
-        
-        guard let url = components?.url else {
+        guard let url = Self.forecastURL(for: location) else {
             throw URLError(.badURL)
         }
         
@@ -435,15 +426,7 @@ actor WeatherAPI {
     func getWeatherForTimes(location: CLLocationCoordinate2D, times: [Date]) async throws -> [WeatherInfo?] {
         guard !times.isEmpty else { return [] }
 
-        var components = URLComponents(string: "\(baseURL)/forecast")
-        components?.queryItems = [
-            URLQueryItem(name: "lat", value: String(location.latitude)),
-            URLQueryItem(name: "lon", value: String(location.longitude)),
-            URLQueryItem(name: "appid", value: apiKey),
-            URLQueryItem(name: "units", value: "metric")
-        ]
-
-        guard let url = components?.url else {
+        guard let url = Self.forecastURL(for: location) else {
             throw URLError(.badURL)
         }
 

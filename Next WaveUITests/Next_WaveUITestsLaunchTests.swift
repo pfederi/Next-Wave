@@ -71,10 +71,9 @@ final class Next_WaveUITestsLaunchTests: XCTestCase {
         } else if app.buttons["Done"].exists {
             app.buttons["Done"].tap()
             sleep(1)
-        } else if app.buttons["Dismiss"].exists {
-            app.buttons["Dismiss"].tap()
-            sleep(1)
         }
+        // No "Dismiss" fallback: that label belongs to the hidden swipe-to-delete
+        // buttons behind the promo tiles, not to the rules modal ("Done").
         
         // Wait longer for the app to fully load and calculate Nearest Station
         // This gives the location service time to determine the nearest station

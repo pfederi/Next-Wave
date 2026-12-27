@@ -66,20 +66,14 @@ struct FoilDockTests {
         #expect(d.featureLabels == ["Static start", "Running start", "Drop start", "Frog start", "Parking", "WC"])
     }
 
-    @Test func requestCarriesKeyAndQuery() throws {
-        let request = FoilDocksAPI.request(latitude: 47.296677, longitude: 8.568049, radius: 3000, apiKey: "test-key")
-        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == "test-key")
+    @Test func requestGoesToNextWaveAPIWithoutKey() throws {
+        let request = FoilDocksAPI.request(latitude: 47.296677, longitude: 8.568049)
+        #expect(request.value(forHTTPHeaderField: "X-Api-Key") == nil)
         let components = try #require(request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) })
-        #expect(components.host == "foilmates.com")
-        #expect(components.path == "/api/partner/docks/nearby")
+        #expect(components.scheme == "https")
+        #expect(components.host == "api.nextwaveapp.ch")
+        #expect(components.path == "/foil-docks")
         let query = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
-        #expect(query == ["lat": "47.296677", "lon": "8.568049", "radius": "3000"])
-    }
-
-    @Test func missingKeyFailsWithoutNetworkCall() async {
-        let api = FoilDocksAPI(apiKey: "")
-        await #expect(throws: FoilDocksAPI.FoilDocksError.self) {
-            _ = try await api.nearbyDocks(latitude: 47.3, longitude: 8.57)
-        }
+        #expect(query == ["lat": "47.296677", "lon": "8.568049"])
     }
 }

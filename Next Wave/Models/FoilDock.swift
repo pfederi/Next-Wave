@@ -64,7 +64,8 @@ struct FoilDock: Decodable, Identifiable, Equatable {
     }
 
     /// Radius around a station within which a dock counts as "nearby".
-    /// The API allows up to 5 km and returns at most the 10 closest docks.
+    /// api.nextwaveapp.ch/foil-docks asks Foil Mates for this same radius
+    /// (at most the 10 closest docks); a larger value here needs a server change.
     static let nearbyRadius: Int = 1_000
 
     /// Opens the Foil Mates app (the scheme their own web landing pages use).

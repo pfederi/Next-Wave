@@ -103,20 +103,9 @@ For complete feature details and technical specifications, see the [Arc42 Docume
    git clone https://github.com/pfederi/Next-Wave.git
    ```
 2. Open `Next Wave.xcodeproj` in Xcode
-3. Create `Config.swift` from the example file:
-   ```bash
-   cp "Next Wave/Config.example.swift" "Next Wave/Config.swift"
-   ```
-4. Rename `ExampleConfig` to `Config` and add the Foil Mates partner key if you have one (leave it empty otherwise):
-   ```swift
-   struct Config {
-       static let foilMatesApiKey = ""
-   }
-   ```
-   Weather needs no key in the app: it comes from `api.nextwaveapp.ch/weather`.
-5. Build and run the project
+3. Build and run the project
 
-**Note**: `Config.swift` is ignored by Git to protect API keys.
+The app needs no API keys: weather and Foil Mates docks come through `api.nextwaveapp.ch`, which keeps the keys on the server.
 
 For detailed architecture and technical information, see the [Arc42 Documentation](ARC42_DOCUMENTATION.md).
 

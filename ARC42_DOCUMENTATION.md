@@ -61,7 +61,7 @@ Core functions:
 | Rate limits upstream | transport.opendata.ch and Alplakes limit requests per client; Foil Mates allows 60 requests/minute per key |
 | Licensing | Alplakes data is CC BY 4.0 and must be attributed ("Data: Alplakes, Eawag (CC BY 4.0)") |
 | Self-hosted infrastructure | Backend, website and ship map run as containers on a single Coolify server; Supabase is self-hosted |
-| Secrets not in git | API keys live in a gitignored `Config.swift`; Xcode Cloud generates it from environment variables |
+| Secrets not in git | The apps hold no API keys; third-party keys (OpenWeather, Foil Mates) are environment variables of next-wave-api in Coolify |
 
 ### 2.2 Organizational Constraints
 
@@ -118,13 +118,13 @@ graph TB
     iOS --> OpenData
     Watch --> OpenData
     iOS --> API
-    iOS --> FMAPI
     iOS --> DB
     iOS --> Web
     API --> ZSG
     API --> Alplakes
     API --> BAFU
     API --> OWM
+    API --> FMAPI
     ShipViz --> OpenData
     ShipViz --> API
     Web --> DB
@@ -150,12 +150,13 @@ graph TB
 | `api.nextwaveapp.ch/water-temperature` | HTTPS, JSON | iOS app | Lake levels (name kept for compatibility; `temperature` is always `null`) |
 | `api.nextwaveapp.ch/lake-temperatures` | HTTPS, JSON | iOS app | 16 lakes, current temperature, 2-day forecast, attribution |
 | `api.nextwaveapp.ch/weather` | HTTPS, JSON | iOS app | OpenWeather forecast (unchanged format) for the nearest station; the key stays on the server |
+| `api.nextwaveapp.ch/foil-docks` | HTTPS, JSON | iOS app | Foil Mates docks (unchanged format) within 1 km of the nearest station; the key stays on the server |
 | `api.nextwaveapp.ch/v1/stations/nearest` | HTTPS, JSON, Bearer key | Partners (Foil Mates) | Nearest station within 2 km and its app link |
 | `nextwaveapp.ch/s/{uic}` | Universal Link / App Link | Partners, shared links | Opens the station in the app, otherwise a download page |
 | `nextwaveapp.ch/.well-known/apple-app-site-association` | JSON | iOS | Paths `/s/*` and `/p` |
 | `nextwaveapp.ch/.well-known/assetlinks.json` | JSON | Android | Built from `ANDROID_APP_SHA256` |
 | `www.nextwaveapp.ch/api/promo-tiles.json` | HTTPS, JSON | iOS app, Android app | Promo/info tiles from Supabase |
-| `foilmates.com/api/partner/docks/nearby` | HTTPS, JSON, `X-Api-Key` | iOS app | Up to 10 docks, sorted by distance |
+| `foilmates.com/api/partner/docks/nearby` | HTTPS, JSON, `X-Api-Key` | next-wave-api | Up to 10 docks, sorted by distance; key in Coolify (`FOILMATES_API_KEY`) |
 | `api.openweathermap.org/data/2.5/forecast` | HTTPS, JSON | next-wave-api | API key in Coolify (`OPENWEATHER_API_KEY`) |
 | Supabase (`nextwaveapp.db.lakeshorestudios.ch`) | PostgREST, RPC, Realtime (WebSocket) | iOS app, Android app, website | Anonymous auth, row-level security |
 | OSM / OpenSeaMap tiles | HTTPS, PNG | iOS map | Base map and boat routes |
@@ -335,6 +336,7 @@ graph TB
 | `GET /water-temperature` | water levels | `api.existenz.ch/apiv1/hydro/latest` (BAFU), one station per lake | File cache, 1 h, falls back to the last cache |
 | `GET /lake-temperatures` | `lib/lake-temperatures.ts` | `alplakes-api.eawag.ch` (Simstrat), one request per lake, 2 s apart | File cache, 3 h, stale-while-revalidate, stops on HTTP 429 |
 | `GET /weather` | `lib/weather.ts`, stations | `api.openweathermap.org/data/2.5/forecast` for the nearest station (2 km), key on the server | In memory, 30 min per station, last forecast (up to 6 h) on errors |
+| `GET /foil-docks` | `lib/foil-docks.ts`, stations | `foilmates.com/api/partner/docks/nearby` for the nearest station (2 km), 1 km radius, key on the server | In memory, 6 h per station (Foil Mates' limit), never older |
 | `GET /v1/stations/nearest` | `lib/partner-auth.ts`, stations | Bundled `data/stations.json` | `Cache-Control: private, max-age=86400` |
 
 Partner keys have the form `nw_<partner>_<random>`. Only their SHA-256 hashes are stored (environment variable `PARTNER_API_KEYS`). Keys are created with `npm run create-api-key -- <partner>`. The partner documentation is in `docs/partner-api.md`.
@@ -451,10 +453,10 @@ The app also handles `nextwave://station?uic=|name=&date=YYYY-MM-DD`. Widgets us
 
 ### 6.5 Nearby Foil Mates Docks
 
-1. When a station is shown, the `FoilMatesDocksCard` view calls `FoilDocksAPI`, which asks the Foil Mates partner API for docks near the station (1 km radius, up to 10 docks, header `X-Api-Key`).
+1. When a station is shown, the `FoilMatesDocksCard` view calls `FoilDocksAPI`, which asks `api.nextwaveapp.ch/foil-docks` for docks near the station. The server forwards the request to the Foil Mates partner API with its key (1 km radius, up to 10 docks) and caches each station for 6 hours, so all apps together stay far below Foil Mates' limit.
 2. Results are cached for 6 hours per location, and parallel requests are de-duplicated, to stay well below 60 requests/minute.
 3. The station view shows a compact row ("N foil docks nearby · closest X"), which opens a sheet. Each dock links to its Foil Mates page via the `url` field from the API.
-4. Without a key or on an error, a plain "Find nearby docks · Foil Mates" banner is shown instead. It opens the Foil Mates app (`foilmates://`) or the App Store.
+4. On an error, a plain "Find nearby docks · Foil Mates" banner is shown instead. It opens the Foil Mates app (`foilmates://`) or the App Store.
 
 The row can be switched off in Settings › Display Options.
 
@@ -524,7 +526,7 @@ graph TB
 
 | Node | Content | Deployment |
 |---|---|---|
-| Xcode Cloud | Builds and archives the iOS app (with widgets and watch app) | On push to `main`; `ci_scripts/ci_post_clone.sh` writes `Config.swift` from `OPENWEATHER_API_KEY` and `FOILMATES_API_KEY` |
+| Xcode Cloud | Builds and archives the iOS app (with widgets and watch app) | On push to `main`; needs no secrets or `ci_scripts` |
 | App Store Connect | TestFlight and App Store releases | Submitted manually |
 | Google Play | Android app | Built and signed locally, uploaded manually |
 | next-wave-api | Next.js 14 on Node 22 with Chromium | Coolify, Railpack, auto-deploy from `main` (a few minutes); persistent volume `/app/cache` for all cache files |
@@ -557,7 +559,7 @@ Order matters when the app depends on server changes: deploy the backend endpoin
 | Lake temperatures | App: in memory (`AlplakesAPI`) / server: file | App: 1 h / server: 3 h, stale-while-revalidate |
 | Weather | App: `URLCache` (revalidating), pressure history in memory / server: in memory per station | App: request-based / server: 30 min |
 | Sun times | Computed on the device (`SolarCalculator`) | – |
-| Foil Mates docks | In memory per location | 6 h |
+| Foil Mates docks | App: in memory per location / server: in memory per station | 6 h |
 | Promo tiles | In memory | 1 h |
 | Widget data | App Group UserDefaults (`nextDepartures`) | 3 days of departures, refreshed as in 6.8 |
 | Favorites | `favorites.json` in the App Group, backup in standard UserDefaults | Permanent |
@@ -578,9 +580,9 @@ Order matters when the app depends on server changes: deploy the backend endpoin
 
 ### 8.3 Configuration and Secrets
 
-- `Next Wave/Config.swift` (gitignored) holds `foilMatesApiKey`. Weather needs no key in the app since it comes through `api.nextwaveapp.ch/weather`. Locally it is maintained by hand; in Xcode Cloud `ci_post_clone.sh` generates it from environment variables. The script changes to `$CI_PRIMARY_REPOSITORY_PATH` first, because Xcode Cloud runs it from `ci_scripts/`.
+- The apps contain no API keys. Weather and Foil Mates docks come through `api.nextwaveapp.ch` (`/weather`, `/foil-docks`), which holds `OPENWEATHER_API_KEY` and `FOILMATES_API_KEY`. The former `Config.swift` and `ci_scripts/ci_post_clone.sh` are gone.
 - The Supabase URL and anon key are committed in `API/SupabaseConfig.swift`. The anon key is public by design; access control relies on row-level security.
-- Backend secrets (refresh secret, partner key hashes, cache paths) are environment variables in Coolify. Partner keys are only stored as hashes.
+- Backend secrets (refresh secret, partner key hashes, third-party API keys, cache paths) are environment variables in Coolify. Partner keys are only stored as hashes.
 
 ### 8.4 Privacy
 
@@ -750,7 +752,7 @@ graph LR
 | Naming leftovers | `MeteoNewsAPI` loads BAFU levels; `/water-temperature` returns levels; `WaterTemperatureAPI.swift` contains an unused `WaterLevelAPI` |
 | Swift 5 language mode | No strict concurrency checks yet |
 | Test gaps | No tests for view models, API clients or deep links; no CI running tests |
-| Unused configuration | App Group `group.com.federi.Next-Wave.widgets`, URL `nextwave://refresh-data`, outdated `Config.example.swift` |
+| Unused configuration | App Group `group.com.federi.Next-Wave.widgets`, URL `nextwave://refresh-data` |
 | `NSAllowsArbitraryLoads` | ATS exception in `Info.plist` that is probably no longer needed |
 | Logging | About 200 `print` calls, no log levels |
 | Supabase migrations | Applied manually; the Realtime publication for `wave_checkins` is not part of the migrations |

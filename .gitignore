@@ -43,3 +43,6 @@ supabase/.temp/
 
 # Legacy Vercel API removed; never commit dependencies
 node_modules/
+
+# Local Xcode Cloud link created by Xcode; workflows live in App Store Connect
+NextWave.xcodeproj/xcshareddata/xcodecloud/

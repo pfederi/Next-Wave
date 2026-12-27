@@ -22,8 +22,20 @@ struct SessionMetricsTests {
         ]
         let m = SessionMetrics.compute(from: pts)!
         #expect(m.maxSpeed == 5.0)
-        #expect(m.longestRideDistance > 100 && m.longestRideDistance < 130)  // one ~111 m segment
-        #expect(m.totalDistance > 320 && m.totalDistance < 340)              // three ~111 m segments
+        // With speed samples, distance is ∫ speed dt (trapezoidal), not the location diffs:
+        // segments are (5+5)/2·1 = 5 m, (5+1)/2·1 = 3 m, (1+5)/2·1 = 3 m.
+        #expect(abs(m.longestRideDistance - 5) < 0.001)  // the ride before the slow point
+        #expect(abs(m.totalDistance - 11) < 0.001)
+    }
+
+    @Test func distanceFallsBackToLocationsWithoutSpeed() {
+        let pts = [0.0, 1, 2, 3].map { i in
+            GPXPoint(time: Date(timeIntervalSince1970: i * 30), lat: 47.0 + i * 0.001, lon: 8.0,
+                     ele: nil, speed: nil, cumulativeDistance: nil)
+        }
+        let m = SessionMetrics.compute(from: pts)!
+        #expect(m.totalDistance > 320 && m.totalDistance < 340)  // three ~111 m segments
+        #expect(abs(m.maxSpeed - 111.2 / 30) < 0.1)              // derived from distance / time
     }
 
     @Test func tooFewPointsReturnsNil() {

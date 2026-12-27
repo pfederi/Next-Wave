@@ -1,11 +1,6 @@
-What's New in Version 4.2.0:
+What's New in Version 4.3.0:
 
 New
-• Foil Mates docks nearby – see pumpfoil docks from the Foil Mates community within 1 km of your boat station, with distance, start types, parking and WC, and open them right in Foil Mates. You can turn this off in Settings › Display Options
-• Open stations from links – links like nextwaveapp.ch/s/8503674 (e.g. from Foil Mates) open that station's departures directly in NextWave
-
-Fixed
-• Departures load again after the timetable service changed one of its data formats
-• Corrected station data for Herrliberg, Lindau, Interlaken Ost and Engelberg-Wingreis
+• Boats passing a spot – links like nextwaveapp.ch/p?lat=…&lon=… (e.g. from a Foil Mates dock) show the next boats passing that exact place: time, ship, direction and whether it stops there, including boats that pass without stopping. One tap opens the departures of the nearest boat station
 
 Thank you for using NextWave! We're continuously working to improve your wakethieving experience.
